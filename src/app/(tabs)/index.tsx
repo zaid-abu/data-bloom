@@ -135,7 +135,7 @@ export default function HomeScreen() {
             );
           })}
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            Bars show each day's bytes relative to the largest day in this sample period.
+            Each bar compares one day with the highest-usage day in this sample period.
           </Text>
         </Surface>
 
