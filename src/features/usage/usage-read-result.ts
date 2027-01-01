@@ -1,9 +1,4 @@
-/**
- * Unconnected decoder prototype for synthetic usage-read results.
- *
- * These contract constraints are a draft until the DB-008 physical-device
- * feasibility decision; this module does not query or represent live data.
- */
+/** Validates and decodes integer-byte results at the Android bridge boundary. */
 export interface UsageBucket {
   uid: number | null;
   packageNames: string[];

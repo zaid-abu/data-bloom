@@ -1,6 +1,10 @@
 # DataBloom
 
-DataBloom is an Android-first Expo starter for a mobile-data usage dashboard. The current app is a demo-only shell: it displays deterministic, fictional values from `src/features/usage/demo-repository.ts`. It does not read device usage, persist usage data, run background collection, or connect to an account.
+DataBloom is an Android-first Expo mobile-data dashboard. The current test
+build reads combined mobile usage from Android `NetworkStatsManager` after the
+user enables Usage Access. It keeps readings in memory, stores only the
+optional local plan, and does not run background collection or connect to an
+account. Demo mode remains available and is explicitly labeled.
 
 ## Prerequisites
 
@@ -72,8 +76,7 @@ tags and manual dispatches. Pushes to `ci/android-builds` bootstrap or retry
 hosted builds while the topic workflow is being verified.
 
 After a successful CD run, download the `DataBloom-demo-apk` artifact from the
-workflow summary and unzip it. It contains `app-release.apk` and its
-`app-release.apk.sha256` checksum. The APK is a non-production, test-signed
+workflow summary and unzip it. It contains `app-release.apk`. The APK is a non-production, test-signed
 release variant using the existing Android template debug key, so it bundles
 the JavaScript and does not require Metro. A standalone APK smoke test is
 optional and is not DB-007 acceptance: DB-007 requires the Android development
@@ -85,10 +88,10 @@ usage-access feasibility still requires the separate DB-008 evidence.
 
 ## Current screens
 
-Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`. Home presents a sample usage hero and a Jan 1-7, 2026 fictional daily trend; Apps shows the same interval total and ranked app shares of that interval. Plan remains a read-only sample plan and previews sample civil cycle boundaries without time-zone conversion. Theme roles, typography, and shape tokens live in `src/theme/index.ts`.
+Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`, with a floating Material 3 Expressive–style navigation bar and Lucide icons. In device mode, Home reads the current cycle and recent daily windows, Apps shows Android UID attribution with unknown/shared bytes retained, and Plan edits the local allowance/reset day. Demo mode shows deterministic fictional values. Theme roles, typography, and shape tokens live in `src/theme/index.ts`.
 
 ## Product direction
 
-The intended Android data source is a local Kotlin Expo module using `NetworkStatsManager` with the special Usage Access AppOps flow and an explicit route to Android Settings. The app must re-check access on resume and handle revocation. See `PLAN.md` for the staged plan and privacy/device requirements. No native integration is implemented yet.
+The Android data source is a local Kotlin Expo module using `NetworkStatsManager` with the special Usage Access AppOps flow and an explicit route to Android Settings. The app re-checks access on resume and handles revocation. This is an experimental manual-test integration; physical-device feasibility, OEM support, accessibility, privacy and release gates remain open. See `PLAN.md` for the staged plan and limitations.
 
 All three tabs currently receive one explicitly selected snapshot from the demo-only usage provider. The provider reads the demo repository once per mount and does not silently fall back to fixture values on failure. A future native adapter is out of scope until the physical-device feasibility decision at DB-008; it must be selected explicitly rather than used as an implicit fallback.

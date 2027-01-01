@@ -3,12 +3,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProgressBar, Surface, Text, useTheme } from 'react-native-paper';
 
 import { DemoUsagePlaceholder, useDemoUsage } from '@/features/usage/demo-usage-provider';
+import { useDeviceUsage } from '@/features/usage/device-usage-provider';
+import { DeviceUsageScreen } from '@/features/usage/device-usage-screen';
 import { formatBytes } from '@/features/usage/format-bytes';
 import { compareBytesDescending, getByteShare } from '@/features/usage/byte-math';
 import type { MD3Theme } from 'react-native-paper';
 import { shape, spacing } from '@/theme';
 
 export default function AppsScreen() {
+  const { mode } = useDeviceUsage();
+  return mode === 'device' ? <DeviceUsageScreen section="apps" /> : <DemoAppsScreen />;
+}
+
+function DemoAppsScreen() {
   const theme = useTheme<MD3Theme>();
   const usage = useDemoUsage();
 

@@ -1,156 +1,149 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Divider, Surface, Text, useTheme } from 'react-native-paper';
+import { CalendarDays } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Button, Dialog, Portal, Text, TextInput, useTheme, type MD3Theme } from 'react-native-paper';
 
-import { DemoUsagePlaceholder, useDemoUsage } from '@/features/usage/demo-usage-provider';
-import { formatBytes } from '@/features/usage/format-bytes';
-import { getCivilCycleBounds } from '@/features/usage/civil-cycle';
-import type { CivilDate } from '@/features/usage/civil-cycle';
-import type { MD3Theme } from 'react-native-paper';
-import { shape, spacing } from '@/theme';
-
-const monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-function formatCivilDate(date: CivilDate): string {
-  return `${monthNames[date.month - 1]} ${date.day}, ${date.year}`;
-}
+import { decodeLocalPlan, getDeviceUsageWindows, type LocalPlan } from '@/features/usage/device-usage';
+import { useDeviceUsage } from '@/features/usage/device-usage-provider';
+import { UsageAccessAction } from '@/features/usage/usage-access';
+import { UsageCard, UsageScreenLayout, usageScreenStyles } from '@/features/usage/usage-screen-layout';
 
 export default function PlanScreen() {
-  const theme = useTheme<MD3Theme>();
-  const usage = useDemoUsage();
+  const { colors } = useTheme<MD3Theme>();
+  const { mode, setMode, state, planState, savingPlan, savePlan } = useDeviceUsage();
+  const [allowanceGb, setAllowanceGb] = useState('');
+  const [resetDay, setResetDay] = useState('1');
+  const [message, setMessage] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
+  const plan = planState.plan;
+  const nativeUnavailable = mode === 'device' && state.status === 'unsupported';
+  const canEdit = planState.status !== 'loading' && !savingPlan && !nativeUnavailable;
+  const reset = /^\d{1,2}$/.test(resetDay) ? Number(resetDay) : NaN;
+  const draft = decodeLocalPlan({ allowanceGb, resetDay: reset });
+  const nextReset = Number.isInteger(reset) && reset >= 1 && reset <= 31
+    ? getDeviceUsageWindows(new Date(), reset).nextResetEpochMs
+    : null;
+  const onPlan = { color: colors.onPrimaryContainer };
 
-  if (usage.status !== 'ready') {
-    return <DemoUsagePlaceholder kind={usage.status} />;
+  useEffect(() => {
+    const syncDraft = setTimeout(() => {
+      setAllowanceGb(plan?.allowanceGb ?? '');
+      setResetDay(String(plan?.resetDay ?? 1));
+    }, 0);
+    return () => clearTimeout(syncDraft);
+  }, [plan]);
+
+  async function persist(next: LocalPlan | null) {
+    const saved = await savePlan(next);
+    if (saved && next === null) {
+      setAllowanceGb('');
+      setResetDay('1');
+      setConfirmReset(false);
+    }
+    setMessage(saved
+      ? next ? 'Plan saved on this device.' : 'Local plan cleared.'
+      : 'Could not update the local plan. Try again from a native DataBloom build.');
   }
 
-  const snapshot = usage.snapshot;
-  const cycle = getCivilCycleBounds(snapshot.sampleAsOfDate, snapshot.resetDay);
-
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safeArea, { backgroundColor: theme.colors.background }]}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <View style={styles.eyebrowRow}>
-            <Text variant="labelLarge" style={{ color: theme.colors.primary }}>
-              PLAN PREVIEW
-            </Text>
-            <View style={[styles.demoBadge, { backgroundColor: theme.colors.tertiaryContainer }]}>
-              <Text variant="labelLarge" style={{ color: theme.colors.onTertiaryContainer }}>
-                Demo data
-              </Text>
-            </View>
-          </View>
-          <Text variant="headlineLarge" style={{ color: theme.colors.onBackground }}>
-            Your sample plan
-          </Text>
-          <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-            A read-only example of the limit and reset details a future plan could show.
-          </Text>
-        </View>
-
-        <Surface
-          elevation={1}
-          style={[styles.planCard, { backgroundColor: theme.colors.primaryContainer }]}>
-          <Text variant="labelLarge" style={{ color: theme.colors.onPrimaryContainer }}>
-            EXAMPLE MONTHLY LIMIT
-          </Text>
-          <Text variant="displaySmall" style={{ color: theme.colors.onPrimaryContainer }}>
-            {formatBytes(snapshot.allowanceBytes)}
-          </Text>
-          <Divider style={[styles.divider, { backgroundColor: theme.colors.onPrimaryContainer }]} />
-          <Text variant="labelLarge" style={{ color: theme.colors.onPrimaryContainer }}>
-            RESET DAY
-          </Text>
-          <Text variant="titleLarge" style={{ color: theme.colors.onPrimaryContainer }}>
-            Day {snapshot.resetDay} of each month
-          </Text>
-        </Surface>
-
-        <Surface
-          elevation={0}
-          style={[styles.noteCard, { backgroundColor: theme.colors.surfaceVariant }]}>
-          <Text variant="titleLarge" style={{ color: theme.colors.onSurface }}>
-            Example billing cycle
-          </Text>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Starts {formatCivilDate(cycle.start)}.
-          </Text>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Ends before {formatCivilDate(cycle.endExclusive)}.
-          </Text>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            If a month is shorter than the reset day, this example uses its last day.
-          </Text>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Fictional sample only - not carrier or device settings.
-          </Text>
-        </Surface>
-
-        <Surface
-          elevation={0}
-          style={[styles.noteCard, { backgroundColor: theme.colors.surfaceVariant }]}>
-          <Text variant="titleLarge" style={{ color: theme.colors.onSurface }}>
-            Plans are read-only
-          </Text>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            Editable plans are forthcoming. This demo screen does not change your limit or reset
-            day.
-          </Text>
-        </Surface>
-
-        <Text variant="bodySmall" style={[styles.footerNote, { color: theme.colors.onSurfaceVariant }]}>
-          Demo data - fictional plan values only; no settings are editable.
+    <UsageScreenLayout
+      title="Plan & settings"
+      source={mode === 'demo' ? 'Demo mode' : 'Device mode · test build'}
+      icon={CalendarDays}>
+      <UsageCard featured>
+        <Text accessibilityRole="header" variant="titleLarge" style={onPlan}>Your local plan</Text>
+        <Text variant="bodyMedium" style={onPlan}>
+          Set your own allowance and reset day. With no plan, device usage starts on the first of this month.
         </Text>
-      </ScrollView>
-    </SafeAreaView>
+        {planState.status === 'error' && (
+          <Text variant="bodyMedium" style={onPlan}>The saved plan could not be read. Save a new plan or clear it.</Text>
+        )}
+        <TextInput
+          mode="outlined"
+          label="Allowance (GB)"
+          value={allowanceGb}
+          onChangeText={setAllowanceGb}
+          keyboardType="decimal-pad"
+          maxLength={19}
+          editable={canEdit}
+        />
+        <TextInput
+          mode="outlined"
+          label="Monthly reset day (1–31)"
+          value={resetDay}
+          onChangeText={setResetDay}
+          keyboardType="number-pad"
+          maxLength={2}
+          editable={canEdit}
+        />
+        <Text variant="bodyMedium" style={onPlan}>
+          {nextReset === null
+            ? 'Choose a day from 1 to 31.'
+            : `Next reset: ${new Date(nextReset).toLocaleDateString(undefined, { dateStyle: 'long' })}.`}{' '}
+          Short months use their last day. Reads use your device’s current time zone.
+        </Text>
+        <Button
+          mode="contained"
+          style={usageScreenStyles.action}
+          labelStyle={usageScreenStyles.actionLabel}
+          disabled={!canEdit}
+          onPress={() => {
+            if (!draft) {
+              setMessage('Enter a positive GB allowance and a reset day from 1 to 31.');
+              return;
+            }
+            void persist(draft);
+          }}>
+          Save plan
+        </Button>
+        {(plan || planState.status === 'error') && (
+          <Button
+            disabled={!canEdit}
+            style={usageScreenStyles.action}
+            labelStyle={usageScreenStyles.actionLabel}
+            onPress={() => setConfirmReset(true)}>
+            Clear local plan
+          </Button>
+        )}
+        {message !== '' && (
+          <Text variant="bodyMedium" accessibilityLiveRegion="polite" style={onPlan}>{message}</Text>
+        )}
+      </UsageCard>
+
+      <UsageCard>
+        <Text accessibilityRole="header" variant="titleLarge">Usage Access</Text>
+        {mode === 'demo' ? (
+          <Text variant="bodyMedium">Home and Apps show fictional values in demo mode.</Text>
+        ) : state.status === 'unsupported' ? (
+          <Text variant="bodyMedium">Device reads are unavailable in this configuration.</Text>
+        ) : state.status === 'checking' ? (
+          <Text accessibilityLiveRegion="polite" variant="bodyMedium">Checking Android Usage Access…</Text>
+        ) : (
+          <UsageAccessAction granted={state.status !== 'denied' && state.status !== 'error'} />
+        )}
+        <Button
+          mode="outlined"
+          style={usageScreenStyles.action}
+          labelStyle={usageScreenStyles.actionLabel}
+          onPress={() => setMode(mode === 'device' ? 'demo' : 'device')}>
+          {mode === 'device' ? 'Explore demo data' : 'Switch to device data'}
+        </Button>
+      </UsageCard>
+
+      <Portal>
+        <Dialog visible={confirmReset} onDismiss={() => setConfirmReset(false)} dismissable={!savingPlan}>
+          <Dialog.Title>Clear your plan?</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              This removes the saved allowance and reset day and clears the displayed reading.
+              Android Usage Access stays as you set it in Settings.
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button disabled={savingPlan} onPress={() => setConfirmReset(false)}>Cancel</Button>
+            <Button disabled={savingPlan} onPress={() => void persist(null)}>Clear plan</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+    </UsageScreenLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-  content: {
-    gap: spacing.lg,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
-  header: {
-    gap: spacing.sm,
-  },
-  eyebrowRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.sm,
-    justifyContent: 'space-between',
-  },
-  demoBadge: {
-    borderRadius: shape.large,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  planCard: {
-    borderRadius: shape.extraLarge,
-    gap: spacing.sm,
-    padding: spacing.lg,
-  },
-  divider: {
-    marginVertical: spacing.md,
-  },
-  noteCard: {
-    borderRadius: shape.large,
-    gap: spacing.sm,
-    padding: spacing.lg,
-  },
-  footerNote: {
-    paddingHorizontal: spacing.xs,
-  },
-});

@@ -8,6 +8,25 @@ The intended product is a local-first Android app. It may query combined mobile 
 
 Current app routes: Home, Apps, and Plan under `src/app/(tabs)/`. Theme source is `src/theme/index.ts` (Paper MD3 light/dark roles, typography, shape, and spacing). The usage seam is `src/features/usage/`. Expo development-client scripts and Android EAS profiles are present. Android package `com.databloom.app` is provisional. Node 24/npm is the expected JS toolchain. Native Android build and physical-device validation are not established by JS checks.
 
+## Experimental live-data decision (LIVE-001)
+
+The maintainer approved integrating a manually tested Android build before
+DB-008 so they can exercise the real app on a physical device. This changes the
+implementation order for the test build only; DB-007/G04, DB-008/G06 and all
+native, privacy, accessibility and release acceptance gates still require
+their recorded evidence. The alternatives were a standalone feasibility probe
+first or deferring all native work. Revisit after grant/deny/revoke, bounded
+mobile/Wi-Fi traffic and attribution tests on the physical device.
+
+The test build starts in device mode, with an explicit separate demo option.
+It queries combined mobile usage on demand on Android 10+ using a null
+subscriber ID. The query is scoped to the Android user. No usage is saved or
+sent off-device. Only the optional user-entered plan is saved locally and
+excluded from backup. Reads use the device's current local time zone; changing
+the plan or traveling may change the next read's boundaries. There is no
+persisted history, background collection or notification delivery in this
+test build. These are experimental choices until device and policy review.
+
 ## Product principles and non-goals
 
 ### Product principles
@@ -400,12 +419,12 @@ Gate checkboxes are evidence gates, not a substitute for task status. A checked 
 
 - [ ] **DB-000 - Project control and decision log** - Status: in progress - Depends on: none. Maintain this plan as the source of scope, dependencies, status, evidence, risks, and next action. Record product decisions and changes without silently moving the Android-only boundary. Keep app ID provisional until release ownership confirms it. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection). **DoD:** every DB-000..DB-036 item has stable identity, owner/status/dependency/acceptance evidence; open risks and next action remain visible. The owner/evidence inventory remains incomplete.
 - [x] **DB-001 - Expo baseline and project identity** - Status: done - Depends on: DB-000. Confirm Expo SDK 58, Router entry and typed routes, React Native/Paper versions, app name/slug/scheme, Android-only platforms, and provisional package ID. Avoid generator reruns and preserve existing files. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection). **DoD:** cleanly documented baseline and config inspection; no accidental iOS target or unreviewed identity change.
-- [ ] **DB-002 - Home, Apps, and Plan navigation** - Status: planned - Depends on: DB-001. Establish and maintain the three tab route structure under `src/app/(tabs)/`; ensure labels, selected state, safe areas, and navigation destinations remain coherent. **DoD:** all three routes load in the dev client and each has a clear demo/real-data boundary.
+- [ ] **DB-002 - Home, Apps, and Plan navigation** - Status: in progress - Depends on: DB-001. Establish and maintain the three tab route structure under `src/app/(tabs)/`; ensure labels, selected state, safe areas, and navigation destinations remain coherent. Evidence: [K12](#k12-floating-navigation-and-android-build-checks). **DoD:** all three routes load in the dev client and each has a clear demo/real-data boundary.
 - [ ] **DB-003 - Paper MD3 Expressive design tokens** - Status: planned - Depends on: DB-001. Centralize light/dark color roles, typography, shape, and spacing in `src/theme/index.ts`; use semantic tokens in screens rather than local color literals. **DoD:** light/dark theme behavior is consistent and token use has no missing contrast-critical roles.
 - [x] **DB-004 - Demo repository seam** - Status: done - Depends on: DB-001. Keep UI consumption behind a repository boundary in `src/features/usage/`; fixture values remain deterministic and clearly labeled. Define the path to a native repository without mixing native calls into screen components. Evidence: [K03](#k03-coding-only-demo-repository-seam), [K06](#k06-js-verification-resumed). **DoD:** fixture behavior is testable and screens do not imply that demo values came from the device.
 - [x] **DB-005 - Development client and EAS profiles** - Status: done - Depends on: DB-001. Preserve `expo-dev-client` and development, preview, and production Android EAS profiles. Confirm intended APK/AAB distribution behavior and state that `com.databloom.app` is provisional. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection). **DoD:** public config and profile review matches the documented development/preview/production workflow. This is config/profile review only, not evidence of an EAS or native build.
 - [x] **DB-006 - Clean-install validation** - Status: done - Depends on: DB-001, DB-005. Validate Node 24/npm with the lockfile via `npm ci` in an appropriate clean environment; do not delete a contributor's existing `node_modules` as a shortcut. Evidence: [K02](#k02-clean-room-install). **DoD:** clean install succeeds with recorded versions and no lockfile mutation; any platform-specific install issue is recorded.
-- [ ] **DB-007 - Android development-client launch** - Status: blocked - Depends on: DB-005, DB-006. Run the app on Android through the development-client workflow, not only Expo Go. Record Android SDK/build-tools, device or emulator, launch outcome, and logs. Evidence: [K07](#k07-android-sandbox-prebuild-and-export), [K08](#k08-android-host-provisioning-partial), [K09](#k09-android-sdk-preflight-blocker), [K10](#k10-local-android-test-apk-packaging-attempt). **DoD:** app launches and the three demo tabs are reachable on an Android runtime; this is not yet the usage-access acceptance gate.
+- [ ] **DB-007 - Android development-client launch** - Status: blocked - Depends on: DB-005, DB-006. Run the app on Android through the development-client workflow, not only Expo Go. Record Android SDK/build-tools, device or emulator, launch outcome, and logs. Evidence: [K07](#k07-android-sandbox-prebuild-and-export), [K08](#k08-android-host-provisioning-partial), [K09](#k09-android-sdk-preflight-blocker), [K10](#k10-local-android-test-apk-packaging-attempt), [K12](#k12-floating-navigation-and-android-build-checks). **DoD:** app launches and the three demo tabs are reachable on an Android runtime; this is not yet the usage-access acceptance gate.
 
 ### Feasibility and native source
 
@@ -738,6 +757,40 @@ Follow-up issue / owner: Project maintainer to run or retry the topic workflow, 
 
 Whitespace and file-presence check for `PLAN.md`, `AGENTS.md`, and `README.md`: all present; `grep -n '[[:blank:]]$'` returned no matches.
 
+### K12 - Floating navigation and Android build checks
+
+```text
+Evidence ID: K12
+Related DB item / gate: DB-002, DB-003, DB-007, DB-008, DB-032; G04–G06, G21–G22 remain open; current JS evidence for G25–G27
+Date: 2027-01-01
+Operator: Project contributor
+Device / emulator and Android API / OEM (if applicable): No runtime connected (`$HOME/Library/Android/sdk/platform-tools/adb devices -l` exit 0, empty list); local Apple Silicon macOS with JDK 17 and Gradle 9.4.1. Hosted packaging used ubuntu-latest and JDK 17.
+Node / npm / Expo versions (if applicable): Node 24.11.1, npm 11.6.2, Expo SDK 58.0.0 locally; Node 24 in hosted workflow.
+Exact command or reproducible steps: Run `npx expo install react-native-svg lucide-react-native`, `npm run lint`, `npm run typecheck`, `npm test`, `npx expo install --check`, `npx expo config --type public`, and `CI=1 npx expo export --platform android`. Copy tracked workspace files to a temporary sandbox, then run `npm ci`, `CI=1 npx expo prebuild --platform android --no-install`, and from its `android` directory `./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleRelease` with Java 17 and ANDROID_HOME set. Inspect GitHub Actions run 53171321002, its jobs and artifact listing via the public API; try the artifact ZIP endpoint.
+Exit code / observed result: Dependency install, clean `npm ci`, lint, typecheck, tests (23 passed, existing module-type warnings), Expo dependency check, public config, JS export and sandbox CNG prebuild exit 0. npm reported 8 advisories (6 moderate, 2 high), including transitive dependencies of the Expo-compatible react-native-svg; the bar renders only bundled icon paths. Gradle exit 1 during app configuration (`NDK not configured`), before app compilation. Hosted run concluded success at 9e0eff88b99ea1c5bd141469820655cfa2fc5b5e; build and artifact-upload steps succeeded. Artifact download via unauthenticated API returned HTTP 401.
+Expected result: Home, Apps and Plan show a floating Material 3 Expressive–style tab bar with Lucide icons, selected semantics, and bottom safe-area clearance. Demo usage remains explicitly labeled. Android runtime and device feasibility require separate checks.
+Observed result and limitations: Tabs use a themed, inset bar in normal layout flow, so it does not overlay scroll content. A new native build is required for react-native-svg; the hosted test APK is from before the navigation diff. The current CD workflow uploads only the APK, without the checksum described by the original K11 configuration. No local APK, artifact inspection, Android dev-client launch, accessibility observation, or physical usage test was completed. Live mobile usage remains gated by DB-007 and DB-008.
+Artifact / log reference (redacted): https://github.com/zaid-abu/data-bloom/actions/runs/53171321002/artifacts/18415730543 (earlier hosted build); local JS export `dist`; sandbox `databloom-floating.8Y3ozU`, Gradle report under `android/build/reports/problems/`.
+Follow-up issue / owner: Maintainer to build the updated revision with the required Android SDK, verify the three tabs and accessibility on an authorized Android runtime, then complete the NetworkStatsManager go/no-go on an authorized physical device before integrating live reads.
+```
+
+### K13 - Experimental live reader and UI
+
+```text
+Evidence ID: K13
+Related DB item / gate: LIVE-001, DB-002, DB-010, DB-011, DB-012, DB-013, DB-014, DB-020, DB-021, DB-022, DB-023; G04, G06–G24 remain open
+Date: 2027-01-01
+Operator: Project contributor
+Device / emulator and Android API / OEM (if applicable): No Android runtime connected; native source and JS checks only
+Node / npm / Expo versions (if applicable): Node 24.11.1, npm 11.6.2, Expo SDK 58.0.0
+Exact command or reproducible steps: Add `modules/databloom-usage` Kotlin Expo module; run `npx expo-modules-autolinking resolve --platform android`, `CI=1 npx expo prebuild --platform android --no-install`, `npm run lint`, `npm run typecheck`, `npm test`, and `CI=1 npx expo export --platform android`.
+Exit code / observed result: Local module appears in Expo autolinking as `expo.modules.databloomusage.DataBloomUsageModule`; prebuild, lint, typecheck, 23 tests, and Android export passed. No native Gradle compile was possible because the local Android NDK is not installed.
+Expected result: Device mode starts without fictional totals, explains Usage Access, reads combined mobile bytes on explicit refresh, retains unknown/shared attribution, supports stale/empty/denied/unsupported/error states, and exposes a local plan editor plus explicitly separate demo mode.
+Observed result and limitations: The Kotlin module queries mobile data with a null subscriber ID, checks AppOps before and after reads, opens Usage Access Settings, supports aggregate and best-effort UID rows, and uses checked Long arithmetic/decimal strings. The JS layer converts counters to bigint, derives local cycle/daily windows, and keeps no usage history. No Android runtime behavior, permission grant, query usefulness, OEM behavior, or physical-device result is claimed.
+Artifact / log reference (redacted): `modules/databloom-usage/`; local Android bundle `dist`; autolinking command output.
+Follow-up issue / owner: Build the current revision on the authorized Android device, grant Usage Access manually, run bounded mobile and Wi-Fi tests, test revoke/resume and app attribution, then record DB-007/DB-008 evidence and fix device findings.
+```
+
 ## Evidence template
 
 Use this block for each verification or device observation. Include exact environment, command/steps, exit/result, and artifacts or logs; redact personal usage data and secrets.
@@ -765,4 +818,4 @@ Follow-up issue / owner:
 - The Android application ID is provisional and must be confirmed before production signing/distribution.
 - Clean-room `npm ci` passed (K02); native Android compilation and physical-device QA remain unverified.
 
-**Next action:** Run or retry the hosted CD workflow and get its test APK artifact; an optional standalone APK smoke test is not DB-007/G04 acceptance. Separately verify the Android development-client flow on an authorized runtime when the SDK is ready, then record the hosted and runtime results in K11 and the DB-007 evidence. If hosted packaging is unavailable, use Android Studio first-run/SDK Manager interactively to review/accept applicable SDK licenses, then finish pinned packages/AVD, native build, and the development-client DB-007/G04 flow; do not use an undocumented CLI `--licenses` command. Android Studio is installed and ready for interactive license review at `/Applications/Android Studio.app` (Homebrew cask 2026.2.3.7,rabbit3-patch1); it has not been opened and no licenses have been accepted. After DB-007, DB-008/G06 requires a separate authorized physical device.
+**Next action:** Build the current revision on the authorized Android device. Verify Usage Access grant/deny/revoke, Home refresh, Apps reconciliation, Plan persistence, Wi-Fi exclusion and bounded mobile traffic. Record DB-007/G04 and DB-008/G06 evidence; the current source is an experimental test integration, not accepted device support or release readiness.

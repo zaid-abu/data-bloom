@@ -10,7 +10,8 @@
       "android"
     ],
     "android": {
-      "package": "com.databloom.app"
+      "package": "com.databloom.app",
+      "allowBackup": false
     },
     "plugins": [
       "expo-router",
