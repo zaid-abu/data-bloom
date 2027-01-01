@@ -438,13 +438,13 @@ Gate checkboxes are evidence gates, not a substitute for task status. A checked 
 
 ### Quality, device acceptance, and release
 
-- [ ] **DB-028 - Automated quality checks** - Status: planned - Depends on: DB-004, DB-015, DB-017, DB-018, DB-027. Keep lint, TypeScript, unit tests, and Expo dependency/config/export checks runnable using the project scripts and Node 24/npm. Add tests for repository contracts and correctness-sensitive calculations. **DoD:** exact commands and outcomes recorded; failures fixed or explicitly accepted with rationale, and test scope is not overstated.
+- [ ] **DB-028 - Automated quality checks** - Status: planned - Depends on: DB-004, DB-015, DB-017, DB-018, DB-027. Keep lint, TypeScript, unit tests, and Expo dependency/config/export checks runnable using the project scripts and Node 24/npm. Add tests for repository contracts and correctness-sensitive calculations. Evidence: [K11](#k11-hosted-ci-cd-workflow-source-configuration) pending hosted-run evidence. **DoD:** exact commands and outcomes recorded; failures fixed or explicitly accepted with rationale, and test scope is not overstated.
 - [ ] **DB-029 - Device QA matrix** - Status: planned - Depends on: DB-009, DB-010, DB-011, DB-012, DB-013, DB-025. Exercise supported API/OEM/device combinations, network use cases, Usage Access grant/deny/revoke/resume, attribution, stale/empty/approximate states, billing boundaries, accessibility settings, and notification constraints. **DoD:** reproducible matrix with OS/build/device, steps, expected vs observed results, defects, and support decisions.
 - [ ] **DB-030 - Completed physical Android end-to-end loop** - Status: planned - Depends on: DB-020, DB-021, DB-022, DB-023, DB-024, DB-026, DB-029. Install a built development or candidate app on a physical Android device; complete onboarding, grant special access, return/resume, inspect Home and Apps, change a plan setting if supported, revoke access, and verify recovery. Capture evidence while protecting personal usage information. **DoD:** the full loop is completed on a recorded device/build with expected state changes and no unresolved release-blocking issue.
 - [ ] **DB-031 - Repository and contributor checks** - Status: planned - Depends on: DB-028. Confirm documented Node/npm requirements, clean install, scripts, code conventions, lockfile behavior, and contribution expectations. **DoD:** README/AGENTS instructions match actual project scripts and a clean checkout can follow them without undocumented setup.
-- [ ] **DB-032 - Android export boundary** - Status: planned - Depends on: DB-005, DB-028. Validate `CI=1 npx expo export --platform android` as a JS bundle/export check only. Separately identify what it does not prove: native Kotlin compilation, permission configuration, EAS credentials, installability, or physical behavior. **DoD:** export evidence is recorded and never substituted for DB-007, DB-010, DB-029, or DB-030.
+- [ ] **DB-032 - Android export boundary** - Status: planned - Depends on: DB-005, DB-028. Validate `CI=1 npx expo export --platform android` as a JS bundle/export check only. Separately identify what it does not prove: native Kotlin compilation, permission configuration, EAS credentials, installability, or physical behavior. Evidence: [K11](#k11-hosted-ci-cd-workflow-source-configuration) pending hosted-run evidence; the CD APK remains a separate packaging artifact. **DoD:** export evidence is recorded and never substituted for DB-007, DB-010, DB-029, or DB-030.
 - [ ] **DB-033 - Play policy and privacy review** - Status: planned - Depends on: DB-008, DB-016, DB-019, DB-026, DB-029. Review current Play requirements for usage access, sensitive data, prominent disclosure/consent, background work, notifications, data safety, deletion, and store listing. Recheck requirements before submission rather than assuming policy interpretation. **DoD:** reviewer/date, policy links or review references, required disclosures, and resolved blockers are documented.
-- [ ] **DB-034 - EAS release setup** - Status: planned - Depends on: DB-005, DB-022, DB-031, DB-032. Verify development/preview/production profiles, signing and credentials ownership, app ID finalization, versioning, artifact types, and reproducible build inputs. Keep secrets out of source and docs. **DoD:** authorized preview build/install verified and production profile reviewed; final identifier decision recorded.
+- [ ] **DB-034 - EAS release setup** - Status: planned - Depends on: DB-005, DB-022, DB-031, DB-032. Verify development/preview/production profiles, signing and credentials ownership, app ID finalization, versioning, artifact types, and reproducible build inputs. Keep secrets out of source and docs. The hosted CD test APK is an explicit non-EAS, non-production boundary and does not satisfy the EAS preview/signing DoD; see pending [K11](#k11-hosted-ci-cd-workflow-source-configuration). **DoD:** authorized preview build/install verified and production profile reviewed; final identifier decision recorded.
 - [ ] **DB-035 - Release gates** - Status: planned - Depends on: DB-016, DB-025, DB-029, DB-030, DB-033, DB-034. Do not release until privacy/retention, Usage Access copy, device support, accessibility, crash/permission recovery, Play policy, and release artifacts pass documented acceptance. **DoD:** all required gates below are evidenced and signed off; unresolved limitations are disclosed, not hidden.
 - [ ] **DB-036 - Documentation and handoff** - Status: planned - Depends on: DB-000, DB-031, DB-033, DB-035. Keep README setup and demo-only statement, AGENTS conventions, and this end-to-end plan aligned with implementation. Document support limits, permission flow, privacy behavior, checks, and device QA outcomes. **DoD:** a new contributor can install/run/check the app and understand what is demo, what is native, and what remains unsupported.
 
@@ -690,6 +690,52 @@ Artifact / log reference (redacted): No APK artifact. Gradle output was returned
 Follow-up issue / owner: Project maintainer to review/accept SDK terms interactively in Android Studio, install the required platform and native build components (including the NDK version required by the configured build), then rerun this local APK packaging command. Separately, use an authorized Android runtime for DB-007/G04 launch coverage; an emulator image is needed only for emulator testing, and DB-008/G06 still requires physical-device evidence.
 ```
 
+### CI/CD scope decision - 2027-01-01
+
+- **Decision ID/date:** CI-CD-001 / 2027-01-01
+- **Question:** Should DataBloom add a hosted quality workflow and a hosted
+  native Android test-APK workflow while Android runtime and release gates
+  remain open?
+- **Alternatives:** Keep all checks local; use EAS for a hosted build; or use
+  GitHub Actions with Expo CNG and a test-signed release variant.
+- **User/privacy impact:** No usage data, account data, secrets, or remote
+  usage transfer is introduced. The artifact is a demo/test APK only.
+- **Compatibility impact:** CI uses Node 24/npm and the existing Expo SDK 58
+  project. CD generates the Android project with prebuild and does not make
+  generated native output source of truth.
+- **Chosen behavior:** Add separate Ubuntu CI quality/unit jobs and a CD job
+  that installs the runner-provisioned Android SDK components, builds the
+  generated release APK, verifies its signature/package/bundled asset, and
+  uploads the APK plus checksum for 14 days. Do not use EAS, Play, tags as a
+  release mechanism, production signing, emulator images, or runtime claims.
+  The `ci/android-builds` push trigger permits bootstrap and retry hosted
+  builds while the topic workflow is being verified.
+- **Evidence:** Source configuration is pending hosted-run evidence in
+  [K11](#k11-hosted-ci-cd-workflow-source-configuration). This decision does
+  not close DB-028, DB-032, DB-034, DB-035, G30, DB-007, or DB-008.
+- **Revisiting trigger:** Revisit when hosted build output, Android runtime
+  evidence, physical-device feasibility, project identity, or release
+  signing/policy requirements change.
+
+### K11 - Hosted CI/CD workflow source configuration
+
+Evidence template format: [evidence template](#evidence-template).
+
+```text
+Evidence ID: K11
+Related DB item / gate: DB-028, DB-032, DB-034 boundary; G25, G26, and G27 remain source/JS evidence; G30 unchanged
+Date: 2027-01-01
+Operator: Project maintainer
+Device / emulator and Android API / OEM (if applicable): No device or emulator run; hosted workflow source configuration only
+Node / npm / Expo versions (if applicable): Workflow pins Node 24 and uses the existing Expo SDK 58 project
+Exact command or reproducible steps: Review `.github/workflows/ci.yml` and `.github/workflows/cd.yml`; run `npm run lint`, `npm run typecheck`, `npm test`, `git diff --check`, `actionlint .github/workflows/ci.yml .github/workflows/cd.yml`, and Ruby YAML/static event-job examination; trigger the authorized topic branch only when ready
+Exit code / observed result: `npm run lint` exit 0 (`expo lint`); `npm run typecheck` exit 0 (`tsc --noEmit`); `npm test` exit 0 (23 passed, 0 failed, existing module-type warnings); `git diff --check` exit 0; `actionlint .github/workflows/ci.yml .github/workflows/cd.yml` unavailable (exit 127); Ruby YAML/static event-job examination exit 0 for both workflows. Hosted GitHub Actions run and artifact remain pending; no hosted success is claimed by source configuration alone
+Expected result: CI runs separate quality and unit jobs; CD generates an Expo CNG Android project, builds and verifies a non-production test APK, and uploads the APK and relative checksum
+Observed result and limitations: Workflows are source-configured with read-only contents permissions, no EAS/Play/publishing/signing secrets, and no emulator/system image. A hosted success is required before treating the APK as available. The standalone release APK may receive an optional smoke test, but it cannot satisfy DB-007/G04, which requires a separately verified Android development-client flow when an authorized runtime and SDK are ready. The artifact cannot close DB-008/G06 physical feasibility, DB-034 EAS preview/signing evidence, DB-035, or G30.
+Artifact / log reference (redacted): None until a hosted run produces the `DataBloom-demo-apk` artifact
+Follow-up issue / owner: Project maintainer to run or retry the topic workflow, download/unzip the artifact, optionally smoke-test the standalone APK, then separately verify the Android development-client flow when authorized and the SDK is ready; record actual hosted logs/artifact
+```
+
 Whitespace and file-presence check for `PLAN.md`, `AGENTS.md`, and `README.md`: all present; `grep -n '[[:blank:]]$'` returned no matches.
 
 ## Evidence template
@@ -719,4 +765,4 @@ Follow-up issue / owner:
 - The Android application ID is provisional and must be confirmed before production signing/distribution.
 - Clean-room `npm ci` passed (K02); native Android compilation and physical-device QA remain unverified.
 
-**Next action:** Use Android Studio first-run/SDK Manager interactively to review/accept applicable SDK licenses, then finish pinned packages/AVD, native build, and DB-007/G04; do not use an undocumented CLI `--licenses` command. Android Studio is installed and ready for interactive license review at `/Applications/Android Studio.app` (Homebrew cask 2026.2.3.7,rabbit3-patch1); it has not been opened and no licenses have been accepted. After DB-007, DB-008/G06 requires a separate authorized physical device.
+**Next action:** Run or retry the hosted CD workflow and get its test APK artifact; an optional standalone APK smoke test is not DB-007/G04 acceptance. Separately verify the Android development-client flow on an authorized runtime when the SDK is ready, then record the hosted and runtime results in K11 and the DB-007 evidence. If hosted packaging is unavailable, use Android Studio first-run/SDK Manager interactively to review/accept applicable SDK licenses, then finish pinned packages/AVD, native build, and the development-client DB-007/G04 flow; do not use an undocumented CLI `--licenses` command. Android Studio is installed and ready for interactive license review at `/Applications/Android Studio.app` (Homebrew cask 2026.2.3.7,rabbit3-patch1); it has not been opened and no licenses have been accepted. After DB-007, DB-008/G06 requires a separate authorized physical device.

@@ -61,6 +61,28 @@ CI=1 npx expo export --platform android
 
 `npm run android` and an EAS native build require the Android toolchain. The web export is not the target app.
 
+## GitHub Actions checks and demo APK
+
+The repository mirrors the verified
+[`zaid-abu/splt` workflows](https://github.com/zaid-abu/splt/tree/main/.github/workflows)
+without using EAS. `CI` runs separate quality and unit jobs on Ubuntu for
+pushes to `main` or `ci/**`, pull requests targeting `main`, and manual
+dispatches. `CD` is a native Expo CNG release-mode test-APK workflow for `v*`
+tags and manual dispatches. Pushes to `ci/android-builds` bootstrap or retry
+hosted builds while the topic workflow is being verified.
+
+After a successful CD run, download the `DataBloom-demo-apk` artifact from the
+workflow summary and unzip it. It contains `app-release.apk` and its
+`app-release.apk.sha256` checksum. The APK is a non-production, test-signed
+release variant using the existing Android template debug key, so it bundles
+the JavaScript and does not require Metro. A standalone APK smoke test is
+optional and is not DB-007 acceptance: DB-007 requires the Android development
+client flow, which must be verified separately when an authorized runtime and
+SDK are ready. Tag builds are build triggers only; this workflow does not
+create releases, publish to Play, use EAS, or establish production signing.
+The artifact is only a packaging/runtime-test aid, and physical device
+usage-access feasibility still requires the separate DB-008 evidence.
+
 ## Current screens
 
 Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`. Home presents a sample usage hero and a Jan 1-7, 2026 fictional daily trend; Apps shows the same interval total and ranked app shares of that interval. Plan remains a read-only sample plan and previews sample civil cycle boundaries without time-zone conversion. Theme roles, typography, and shape tokens live in `src/theme/index.ts`.
