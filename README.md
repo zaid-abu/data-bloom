@@ -39,7 +39,7 @@ CI=1 npx expo export --platform android
 
 ## Current screens
 
-Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`. Home presents a sample usage hero and a Jan 1-7, 2026 fictional daily trend; Apps shows the same interval total and ranked app shares of that interval. Plan remains a read-only sample plan. Theme roles, typography, and shape tokens live in `src/theme/index.ts`.
+Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`. Home presents a sample usage hero and a Jan 1-7, 2026 fictional daily trend; Apps shows the same interval total and ranked app shares of that interval. Plan remains a read-only sample plan and previews sample civil cycle boundaries without time-zone conversion. Theme roles, typography, and shape tokens live in `src/theme/index.ts`.
 
 ## Product direction
 

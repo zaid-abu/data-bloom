@@ -1,3 +1,5 @@
+import type { CivilDate } from './civil-cycle';
+
 export type UsageSource = 'demo' | 'android';
 
 export interface UsageApp {
@@ -11,6 +13,7 @@ export interface UsageSnapshot {
   usedBytes: bigint;
   allowanceBytes: bigint;
   resetDay: number;
+  sampleAsOfDate: CivilDate;
   apps: UsageApp[];
   periodLabel: string;
   dailyUsage: UsageDay[];

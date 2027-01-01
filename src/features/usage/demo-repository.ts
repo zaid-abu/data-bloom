@@ -6,6 +6,7 @@ export const DEMO_USAGE_SNAPSHOT = {
   usedBytes: 5_100_000_000n,
   allowanceBytes: 10_000_000_000n,
   resetDay: 1,
+  sampleAsOfDate: { year: 2026, month: 1, day: 7 },
   periodLabel: 'Jan 1 - Jan 7, 2026',
   apps: [
     { id: 'orbit-notes', label: 'Orbit Notes', bytes: 2_250_000_000n },
@@ -27,6 +28,7 @@ export const demoUsageRepository: UsageRepository = {
   async getSnapshot(): Promise<UsageSnapshot> {
     return {
       ...DEMO_USAGE_SNAPSHOT,
+      sampleAsOfDate: { ...DEMO_USAGE_SNAPSHOT.sampleAsOfDate },
       apps: DEMO_USAGE_SNAPSHOT.apps.map((app) => ({ ...app })),
       dailyUsage: DEMO_USAGE_SNAPSHOT.dailyUsage.map((day) => ({ ...day })),
     };

@@ -4,8 +4,19 @@ import { Divider, Surface, Text, useTheme } from 'react-native-paper';
 
 import { DemoUsagePlaceholder, useDemoUsage } from '@/features/usage/demo-usage-provider';
 import { formatBytes } from '@/features/usage/format-bytes';
+import { getCivilCycleBounds } from '@/features/usage/civil-cycle';
+import type { CivilDate } from '@/features/usage/civil-cycle';
 import type { MD3Theme } from 'react-native-paper';
 import { shape, spacing } from '@/theme';
+
+const monthNames = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+function formatCivilDate(date: CivilDate): string {
+  return `${monthNames[date.month - 1]} ${date.day}, ${date.year}`;
+}
 
 export default function PlanScreen() {
   const theme = useTheme<MD3Theme>();
@@ -16,6 +27,7 @@ export default function PlanScreen() {
   }
 
   const snapshot = usage.snapshot;
+  const cycle = getCivilCycleBounds(snapshot.sampleAsOfDate, snapshot.resetDay);
 
   return (
     <SafeAreaView
@@ -58,6 +70,26 @@ export default function PlanScreen() {
           </Text>
           <Text variant="titleLarge" style={{ color: theme.colors.onPrimaryContainer }}>
             Day {snapshot.resetDay} of each month
+          </Text>
+        </Surface>
+
+        <Surface
+          elevation={0}
+          style={[styles.noteCard, { backgroundColor: theme.colors.surfaceVariant }]}>
+          <Text variant="titleLarge" style={{ color: theme.colors.onSurface }}>
+            Example billing cycle
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            Starts {formatCivilDate(cycle.start)}.
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            Ends before {formatCivilDate(cycle.endExclusive)}.
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            If a month is shorter than the reset day, this example uses its last day.
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            Fictional sample only - not carrier or device settings.
           </Text>
         </Surface>
 
