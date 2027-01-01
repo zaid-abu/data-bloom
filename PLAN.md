@@ -404,7 +404,7 @@ Gate checkboxes are evidence gates, not a substitute for task status. A checked 
 - [ ] **DB-003 - Paper MD3 Expressive design tokens** - Status: planned - Depends on: DB-001. Centralize light/dark color roles, typography, shape, and spacing in `src/theme/index.ts`; use semantic tokens in screens rather than local color literals. **DoD:** light/dark theme behavior is consistent and token use has no missing contrast-critical roles.
 - [ ] **DB-004 - Demo repository seam** - Status: planned - Depends on: DB-001. Keep UI consumption behind a repository boundary in `src/features/usage/`; fixture values remain deterministic and clearly labeled. Define the path to a native repository without mixing native calls into screen components. **DoD:** fixture behavior is testable and screens do not imply that demo values came from the device.
 - [x] **DB-005 - Development client and EAS profiles** - Status: done - Depends on: DB-001. Preserve `expo-dev-client` and development, preview, and production Android EAS profiles. Confirm intended APK/AAB distribution behavior and state that `com.databloom.app` is provisional. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection). **DoD:** public config and profile review matches the documented development/preview/production workflow. This is config/profile review only, not evidence of an EAS or native build.
-- [ ] **DB-006 - Clean-install validation** - Status: planned - Depends on: DB-001, DB-005. Validate Node 24/npm with the lockfile via `npm ci` in an appropriate clean environment; do not delete a contributor's existing `node_modules` as a shortcut. **DoD:** clean install succeeds with recorded versions and no lockfile mutation; any platform-specific install issue is recorded.
+- [x] **DB-006 - Clean-install validation** - Status: done - Depends on: DB-001, DB-005. Validate Node 24/npm with the lockfile via `npm ci` in an appropriate clean environment; do not delete a contributor's existing `node_modules` as a shortcut. Evidence: [K02](#k02-clean-room-install). **DoD:** clean install succeeds with recorded versions and no lockfile mutation; any platform-specific install issue is recorded.
 - [ ] **DB-007 - Android development-client launch** - Status: planned - Depends on: DB-005, DB-006. Run the app on Android through the development-client workflow, not only Expo Go. Record Android SDK/build-tools, device or emulator, launch outcome, and logs. **DoD:** app launches and the three demo tabs are reachable on an Android runtime; this is not yet the usage-access acceptance gate.
 
 ### Feasibility and native source
@@ -453,7 +453,7 @@ Gate checkboxes are evidence gates, not a substitute for task status. A checked 
  Record the evidence reference beside each check when closing it. A gate is intentionally unchecked until its evidence exists. Items below are acceptance gates, not current claims.
 
 - [x] G01 - Node 24 and npm versions recorded. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection).
-- [ ] G02 - `npm ci` succeeds from the committed lockfile in a clean environment.
+- [x] G02 - `npm ci` succeeds from the committed lockfile in a clean environment. Evidence: [K02](#k02-clean-room-install).
 - [x] G03 - Expo SDK/platform/app identity reviewed; Android-only and provisional ID understood. Evidence: `npx expo config --type public` exit 0; resolved SDK 58.0.0, Android-only, `com.databloom.app` (provisional).
 - [ ] G04 - Home, Apps, and Plan routes load in Android development client.
 - [ ] G05 - MD3 light/dark token roles reviewed on device.
@@ -495,9 +495,10 @@ Commands requested for the current scaffold were run after restoring these docs.
 | `npx expo install --check` | 0 | `Dependencies are up to date`. |
 | `npx expo config --type public` | 0 | Resolved `DataBloom`, slug `databloom`, SDK `58.0.0`, Android only, package `com.databloom.app`, typed routes true. |
 | `CI=1 npx expo export --platform android` | 0 | Metro bundled Android entry (1484 modules); export completed to `dist`. This is not native Android build/device evidence. |
-| `npm ci` | Not run | Clean-install gate remains pending; existing `node_modules` was preserved. |
+| `npm ci` (initial scaffold record) | Not run at that time | Historical record: the first scaffold review preserved the existing workspace `node_modules`; see K02 for the later successful clean-room install from committed source. |
 | Android native build / physical-device QA | Not run | Native toolchain validation unavailable/not performed. No native or device validation claim. |
 | Node/npm and kickoff baseline inspection | 0 | Node `v24.11.1`; npm `11.6.2`; see [K01](#k01-kickoff-baseline-and-toolchain-inspection) for exact results and scope. |
+| Clean-room `npm ci` and supplemental JS checks | 0 | See [K02](#k02-clean-room-install); checks ran outside the workspace from committed source. |
 
 ### K01 - Kickoff baseline and toolchain inspection
 
@@ -513,9 +514,28 @@ Node / npm / Expo versions (if applicable): Node v24.11.1; npm 11.6.2; resolved 
 Exact command or reproducible steps: git status --short --branch; node --version; npm --version; npm run typecheck; npx expo config --type public; npx expo install --check; inspect package.json, package-lock.json, app.json, eas.json, and README.md
 Exit code / observed result: git status 0 (unborn main; project files untracked); node --version 0; npm --version 0; npm run typecheck 0; npx expo config --type public 0; npx expo install --check 0. Main-agent reruns: npm run lint 0; npm test 0 (2 tests passed; existing module type warning).
 Expected result: Expo SDK 58 / Router entry and typed routes confirmed; Android-only provisional identity and EAS artifact profiles match documented workflow; Node 24/npm versions recorded.
-Observed result and limitations: Public config resolved DataBloom, slug databloom, scheme databloom, SDK 58.0.0, platforms [android], Android package com.databloom.app (provisional), and experiments.typedRoutes true. package.json main is expo-router/entry; expo-router ~58.1.2, React Native 0.88.2, React Native Paper ^5.15.5, and expo-dev-client ~58.0.23. EAS development and preview use internal APKs; production uses an Android app bundle (AAB). README documents Node 24/npm and development/preview/production profiles. Typecheck and Expo dependency check passed. No native/EAS build was run. G01 is met; DB-006 clean-install validation remains pending the first commit and a clean environment.
+Observed result and limitations: Public config resolved DataBloom, slug databloom, scheme databloom, SDK 58.0.0, platforms [android], Android package com.databloom.app (provisional), and experiments.typedRoutes true. package.json main is expo-router/entry; expo-router ~58.1.2, React Native 0.88.2, React Native Paper ^5.15.5, and expo-dev-client ~58.0.23. EAS development and preview use internal APKs; production uses an Android app bundle (AAB). README documents Node 24/npm and development/preview/production profiles. Typecheck and Expo dependency check passed. No native/EAS build was run. G01 is met. At the time of K01, DB-006 awaited the initial commit and clean-room install; K02 records its later completion.
 Artifact / log reference (redacted): Command output recorded in kickoff session; no artifacts or secrets collected.
-Follow-up issue / owner: Project maintainer to make the first local commit, then run npm ci in a clean temporary checkout for DB-006.
+Follow-up issue / owner: K02 subsequently resolved the initial-commit and clean-install follow-up for DB-006; Android/device checks remain separate.
+```
+
+### K02 - Clean-room install
+
+Evidence template format: [evidence template](#evidence-template).
+
+```text
+Evidence ID: K02
+Related DB item / gate: DB-006, G02
+Date: 2027-01-01
+Operator: Project maintainer
+Device / emulator and Android API / OEM (if applicable): Not applicable; clean-room JavaScript dependency install
+Node / npm / Expo versions (if applicable): Node v24.11.1; npm 11.6.2; source commit f1c265b3688e7b46335358a4d28319ee8e1aef0d
+Exact command or reproducible steps: Confirm `git rev-parse HEAD` is f1c265b3688e7b46335358a4d28319ee8e1aef0d; create a unique clean directory with `mktemp -d /private/var/folders/n5/0ywwltp54y12_s3629d4tpxr0000gn/T/opencode/databloom-db006.XXXXXX`; run `git archive --format=tar HEAD | tar -xf - -C "$tmpdir"`; confirm `$tmpdir/node_modules` does not exist; record `node --version` and `npm --version`; record `shasum -a 256 package-lock.json` in workspace and clean room; run plain `npm ci` in `$tmpdir`; compare lockfile hashes; then run `npm run lint`, `npm run typecheck`, and `npm test` in `$tmpdir`.
+Exit code / observed result: archive/extract 0; no pre-existing clean-room node_modules; Node/npm 0; `npm ci` 0, real 9.81s (added 824 packages, audited 825); lint 0; typecheck 0; test 0 (2 passed, 0 failed; existing MODULE_TYPELESS_PACKAGE_JSON warning). Workspace and clean-room package-lock SHA-256 before and after: 4590d2439e14cab1ff7df9b57f6c2ef87aa48b0b449a7f9a2903b1a84e749f07; `cmp` exit 0.
+Expected result: Plain clean-room install succeeds from the committed lockfile without changing it.
+Observed result and limitations: G02 and DB-006 criteria met. npm reported deprecated eslint@9.39.5 and 3 moderate vulnerabilities; no audit fix or alternate install was attempted. The supplemental lint, typecheck, and test results are JavaScript checks only and do not establish native compilation, Android installability, or device behavior.
+Artifact / log reference (redacted): Command output recorded in kickoff session; clean-room directory was `/private/var/folders/n5/0ywwltp54y12_s3629d4tpxr0000gn/T/opencode/databloom-db006.6qHqqP`.
+Follow-up issue / owner: Project maintainer to proceed with DB-007 using the Android toolchain; address dependency advisory/deprecation findings separately without changing this verified lockfile.
 ```
 
 Whitespace and file-presence check for `PLAN.md`, `AGENTS.md`, and `README.md`: all present; `grep -n '[[:blank:]]$'` returned no matches.
@@ -545,6 +565,6 @@ Follow-up issue / owner:
 - UID-to-app labels can be incomplete or ambiguous. Unknown/grouped bytes must remain visible and totals must reconcile.
 - Background execution and notifications are best-effort and subject to OS scheduling and policy. Do not promise precise delivery.
 - The Android application ID is provisional and must be confirmed before production signing/distribution.
-- Existing JS checks passed, but native Android compilation, `npm ci`, and physical-device QA remain unverified.
+- Clean-room `npm ci` passed (K02); native Android compilation and physical-device QA remain unverified.
 
-**Next action:** complete DB-006 clean-install validation in a clean environment, then DB-007 with the Android toolchain. Prioritize DB-008 physical-device feasibility before native data-source work. Keep all device/native gates unchecked until directly observed.
+**Next action:** proceed with DB-007 using the Android toolchain. Prioritize DB-008 physical-device feasibility before native data-source work. Keep all device/native gates unchecked until directly observed.
