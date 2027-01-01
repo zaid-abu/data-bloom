@@ -5,12 +5,23 @@ import { androidUsageRepository } from './android-usage-repository';
 import { getDeviceUsageWindows, type AvailableUsage, type LocalPlan, type UsageWindow } from './device-usage';
 import { getUsageReadFreshness, type UsageReadResult } from './usage-read-result';
 
-type DayReading = UsageWindow & { bytes: bigint | null; empty: boolean };
-type Reading = { status: 'available'; result: AvailableUsage; days: DayReading[] };
+type NetworkResult = AvailableUsage | Extract<UsageReadResult, { kind: 'empty' }>;
+export type DayReading = UsageWindow & {
+  mobileBytes: bigint | null;
+  wifiBytes: bigint | null;
+  mobileEmpty: boolean;
+  wifiEmpty: boolean;
+};
+type Reading = {
+  status: 'available';
+  mobile: NetworkResult;
+  wifi: NetworkResult;
+  days: DayReading[];
+};
 
 export type DeviceUsageState =
   | { status: 'checking' | 'ready' | 'reading' | 'denied' | 'unsupported' | 'error' }
-  | { status: 'empty'; result: Extract<UsageReadResult, { kind: 'empty' }> }
+  | { status: 'empty'; result: Extract<UsageReadResult, { kind: 'empty' }>; wifi: NetworkResult }
   | Reading
   | (Omit<Reading, 'status'> & { status: 'stale' });
 
@@ -91,7 +102,7 @@ export function DeviceUsageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (state.status !== 'available') return;
     const readingState = state;
-    const age = Date.now() - state.result.queriedAtEpochMs;
+    const age = Date.now() - state.mobile.queriedAtEpochMs;
     const timeout = setTimeout(() => {
       setState((current) => current === readingState ? { ...readingState, status: 'stale' } : current);
     }, age < 0 ? 0 : Math.max(0, MAX_READ_AGE_MS - age + 1));
@@ -146,22 +157,43 @@ export function DeviceUsageProvider({ children }: { children: ReactNode }) {
         return;
       }
       const windows = getDeviceUsageWindows(new Date(), planState.plan?.resetDay ?? 1);
-      const result = await androidUsageRepository.read(windows.cycle, true);
+      const result = await androidUsageRepository.read(windows.cycle, true, 'mobile-combined');
       if (!isCurrent()) return;
-      if (result.kind !== 'available') {
-        setState(result.kind === 'empty' ? { status: 'empty', result } : { status: result.kind });
+      if (result.kind !== 'available' && result.kind !== 'empty') {
+        setState({ status: result.kind });
+        return;
+      }
+      const wifi = await androidUsageRepository.read(windows.cycle, true, 'wifi');
+      if (!isCurrent()) return;
+      if (wifi.kind !== 'available' && wifi.kind !== 'empty') {
+        setState({ status: wifi.kind });
         return;
       }
 
       const days: DayReading[] = [];
       for (const window of windows.days) {
-        const day = await androidUsageRepository.read(window, false);
+        const [mobileDay, wifiDay] = await Promise.all([
+          androidUsageRepository.read(window, false, 'mobile-combined'),
+          androidUsageRepository.read(window, false, 'wifi'),
+        ]);
         if (!isCurrent()) return;
-        if (day.kind === 'denied' || day.kind === 'unsupported') {
-          setState({ status: day.kind });
+        if (
+          (mobileDay.kind !== 'available' && mobileDay.kind !== 'empty') ||
+          (wifiDay.kind !== 'available' && wifiDay.kind !== 'empty')
+        ) {
+          const failure = mobileDay.kind !== 'available' && mobileDay.kind !== 'empty' ? mobileDay : wifiDay;
+          if (failure.kind === 'denied' || failure.kind === 'unsupported' || failure.kind === 'error') {
+            setState({ status: failure.kind });
+          }
           return;
         }
-        days.push({ ...window, bytes: day.kind === 'available' ? day.bytes : null, empty: day.kind === 'empty' });
+        days.push({
+          ...window,
+          mobileBytes: mobileDay.kind === 'available' ? mobileDay.bytes : null,
+          wifiBytes: wifiDay.kind === 'available' ? wifiDay.bytes : null,
+          mobileEmpty: mobileDay.kind === 'empty',
+          wifiEmpty: wifiDay.kind === 'empty',
+        });
       }
       const confirmedAccess = await androidUsageRepository.getAccess();
       if (!isCurrent()) return;
@@ -169,8 +201,10 @@ export function DeviceUsageProvider({ children }: { children: ReactNode }) {
         setState({ status: confirmedAccess });
         return;
       }
-      const freshness = getUsageReadFreshness(result, Date.now(), MAX_READ_AGE_MS);
-      setState({ status: freshness === 'current' ? 'available' : 'stale', result, days });
+      const freshness = [result, wifi].every((network) =>
+        network.kind === 'empty' || getUsageReadFreshness(network, Date.now(), MAX_READ_AGE_MS) === 'current',
+      );
+      setState({ status: freshness ? 'available' : 'stale', mobile: result, wifi, days });
     } catch {
       if (isCurrent()) setState({ status: 'error' });
     } finally {

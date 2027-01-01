@@ -25,8 +25,8 @@ class DataBloomUsageModule : Module() {
       context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    AsyncFunction("readUsage") { start: Double, end: Double, includeApps: Boolean ->
-      readUsage(requireContext(), start.toLong(), end.toLong(), includeApps)
+    AsyncFunction("readUsage") { start: Double, end: Double, includeApps: Boolean, scope: String ->
+      readUsage(requireContext(), start.toLong(), end.toLong(), includeApps, scope)
     }
 
     AsyncFunction("loadPlan") { preferences().getString("plan", null) }
@@ -44,7 +44,6 @@ class DataBloomUsageModule : Module() {
 
   private fun access(context: Context): String {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-      !context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) ||
       context.getSystemService(NetworkStatsManager::class.java) == null
     ) return "unsupported"
 
@@ -61,29 +60,32 @@ class DataBloomUsageModule : Module() {
     context: Context,
     start: Long,
     end: Long,
-    includeApps: Boolean
+    includeApps: Boolean,
+    scope: String
   ): Map<String, Any> {
     val now = System.currentTimeMillis()
     if (start < 0 || start >= end || end > now) return error("invalid-window", true)
 
     return try {
+      if (scope != "mobile-combined" && scope != "wifi") return error("invalid-scope", false)
       when (access(context)) {
         "denied" -> return denied()
         "unsupported" -> return unsupported()
       }
       val manager = context.getSystemService(NetworkStatsManager::class.java) ?: return unsupported()
-      val total = manager.querySummaryForUser(ConnectivityManager.TYPE_MOBILE, null, start, end)
+      val networkType = if (scope == "wifi") ConnectivityManager.TYPE_WIFI else ConnectivityManager.TYPE_MOBILE
+      val total = manager.querySummaryForUser(networkType, null, start, end)
         ?.let { Counters(it.rxBytes, it.txBytes) }
         ?: return error("summary-unavailable", true)
       val breakdown = if (includeApps && total.bytes > 0L && access(context) == "granted") {
-        readBreakdown(context.packageManager, manager, start, end, total)
+        readBreakdown(context.packageManager, manager, start, end, total, networkType)
       } else null
 
       if (access(context) != "granted") return denied()
       val queriedAt = System.currentTimeMillis()
       if (queriedAt < end) return error("clock-changed", true)
       val window = mapOf(
-        "scope" to "mobile-combined",
+        "scope" to scope,
         "startEpochMs" to start.toDouble(),
         "endEpochMs" to end.toDouble(),
         "queriedAtEpochMs" to queriedAt.toDouble()
@@ -114,12 +116,13 @@ class DataBloomUsageModule : Module() {
     manager: NetworkStatsManager,
     start: Long,
     end: Long,
-    total: Counters
+    total: Counters,
+    networkType: Int
   ): List<Map<String, Any?>>? {
     // A missing or inconsistent breakdown does not invalidate the user's aggregate.
     return try {
       val byUid = mutableMapOf<Int, Counters>()
-      val stats = manager.querySummary(ConnectivityManager.TYPE_MOBILE, null, start, end) ?: return null
+      val stats = manager.querySummary(networkType, null, start, end) ?: return null
       stats.use {
         val bucket = NetworkStats.Bucket()
         while (stats.hasNextBucket()) {

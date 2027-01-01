@@ -8,11 +8,13 @@ export interface UsageBucket {
   attribution: 'resolved' | 'shared-uid' | 'unknown' | 'aggregate';
 }
 
+export type UsageScope = 'mobile-combined' | 'wifi';
+
 export type UsageReadResult =
   | {
       kind: 'available';
       source: 'android-network-stats';
-      scope: 'mobile-combined';
+       scope: UsageScope;
       startEpochMs: number;
       endEpochMs: number;
       queriedAtEpochMs: number;
@@ -23,7 +25,7 @@ export type UsageReadResult =
     }
   | {
       kind: 'empty';
-      scope: 'mobile-combined';
+       scope: UsageScope;
       startEpochMs: number;
       endEpochMs: number;
       queriedAtEpochMs: number;
@@ -57,6 +59,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNonnegativeSafeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isUsageScope(value: unknown): value is UsageScope {
+  return value === 'mobile-combined' || value === 'wifi';
 }
 
 function parseCounter(value: unknown): bigint | undefined {
@@ -120,11 +126,11 @@ export function decodeUsageReadResult(value: unknown): DecodeResult {
 
   if (value.kind === 'empty') {
     const window = parseWindow(value);
-    return window === undefined || value.scope !== 'mobile-combined'
+     return window === undefined || !isUsageScope(value.scope)
       ? INVALID
       : {
           kind: 'valid',
-          result: { kind: 'empty', scope: 'mobile-combined', ...window },
+           result: { kind: 'empty', scope: value.scope, ...window },
         };
   }
 
@@ -181,7 +187,7 @@ export function decodeUsageReadResult(value: unknown): DecodeResult {
   if (
     window === undefined ||
     value.source !== 'android-network-stats' ||
-    value.scope !== 'mobile-combined' ||
+    !isUsageScope(value.scope) ||
     (value.accuracy !== 'approximate' && value.accuracy !== 'platform-reported') ||
     bytes === undefined ||
     (value.attribution !== 'uid' && value.attribution !== 'aggregate') ||
@@ -223,7 +229,7 @@ export function decodeUsageReadResult(value: unknown): DecodeResult {
     result: {
       kind: 'available',
       source: 'android-network-stats',
-      scope: 'mobile-combined',
+      scope: value.scope,
       ...window,
       accuracy: value.accuracy,
       bytes,

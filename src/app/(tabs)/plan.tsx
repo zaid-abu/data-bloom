@@ -16,7 +16,7 @@ export default function PlanScreen() {
   const [confirmReset, setConfirmReset] = useState(false);
   const plan = planState.plan;
   const nativeUnavailable = mode === 'device' && state.status === 'unsupported';
-  const canEdit = planState.status !== 'loading' && !savingPlan && !nativeUnavailable;
+  const canEdit = mode === 'device' && planState.status !== 'loading' && !savingPlan && !nativeUnavailable;
   const reset = /^\d{1,2}$/.test(resetDay) ? Number(resetDay) : NaN;
   const draft = decodeLocalPlan({ allowanceGb, resetDay: reset });
   const nextReset = Number.isInteger(reset) && reset >= 1 && reset <= 31
@@ -46,7 +46,7 @@ export default function PlanScreen() {
 
   return (
     <UsageScreenLayout
-      title="Plan & settings"
+      title="Local plan"
       source={mode === 'demo' ? 'Demo mode' : 'Device mode · test build'}
       icon={CalendarDays}>
       <UsageCard featured>

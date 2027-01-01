@@ -24,13 +24,13 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: 
         role="tablist"
         style={[
           styles.bar,
-          { backgroundColor: colors.elevation.level3, borderColor: colors.outlineVariant },
+           { backgroundColor: '#17181A', borderColor: '#17181A' },
         ]}>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const focused = state.index === index;
           const label = options.title ?? route.name;
-          const color = focused ? colors.onSecondaryContainer : colors.onSurfaceVariant;
+           const color = focused ? '#17181A' : '#FFFFFF';
 
           return (
             <Pressable
@@ -54,17 +54,14 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: 
               <View
                 accessible={false}
                 importantForAccessibility="no-hide-descendants"
-                style={[
-                  styles.indicator,
-                  focused && { backgroundColor: colors.secondaryContainer },
-                ]}>
-                {options.tabBarIcon?.({ color, focused, size: spacing.lg })}
+                style={[styles.indicator, focused && { backgroundColor: '#FFFFFF' }]}>
+                {options.tabBarIcon?.({ color, focused, size: spacing.lg + 2 })}
+                {focused && (
+                  <Text variant="labelLarge" style={{ color: '#17181A' }}>
+                    {label}
+                  </Text>
+                )}
               </View>
-              <Text
-                variant={focused ? 'labelLarge' : 'bodyMedium'}
-                style={[styles.label, { color: focused ? colors.onSurface : color }]}>
-                {label}
-              </Text>
             </Pressable>
           );
         })}
@@ -113,30 +110,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderRadius: shape.extraLarge,
     borderWidth: StyleSheet.hairlineWidth,
-    elevation: 4,
+    elevation: 0,
     padding: spacing.xs,
   },
   tab: {
     flex: 1,
     minWidth: spacing.xxl,
-    minHeight: spacing.xxl,
+    minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
     padding: spacing.xs,
     borderRadius: shape.large,
     overflow: 'hidden',
   },
   indicator: {
     alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.xs,
     justifyContent: 'center',
-    width: '100%',
-    maxWidth: 64,
-    minHeight: spacing.xl,
-    borderRadius: shape.large,
-  },
-  label: {
-    textAlign: 'center',
-    flexShrink: 1,
+    alignSelf: 'center',
+    minWidth: 46,
+    minHeight: 44,
+    borderRadius: shape.extraLarge,
+    paddingHorizontal: spacing.sm,
   },
 });

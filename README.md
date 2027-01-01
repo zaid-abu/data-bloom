@@ -1,10 +1,11 @@
 # DataBloom
 
 DataBloom is an Android-first Expo mobile-data dashboard. The current test
-build reads combined mobile usage from Android `NetworkStatsManager` after the
+build reads separate mobile and Wi-Fi usage from Android `NetworkStatsManager` after the
 user enables Usage Access. It keeps readings in memory, stores only the
 optional local plan, and does not run background collection or connect to an
-account. Demo mode remains available and is explicitly labeled.
+account. Demo mode remains available and is explicitly labeled. It does not
+claim carrier billing accuracy or per-SIM totals.
 
 ## Prerequisites
 
@@ -88,10 +89,11 @@ usage-access feasibility still requires the separate DB-008 evidence.
 
 ## Current screens
 
-Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`, with a floating Material 3 Expressive–style navigation bar and Lucide icons. In device mode, Home reads the current cycle and recent daily windows, Apps shows Android UID attribution with unknown/shared bytes retained, and Plan edits the local allowance/reset day. Demo mode shows deterministic fictional values. Theme roles, typography, and shape tokens live in `src/theme/index.ts`.
+Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`, with a floating Material 3 Expressive–style navigation bar and Lucide icons. In device mode, Home reads the current cycle and recent daily windows with mobile/Wi-Fi transport splits, Apps shows Android UID attribution with unknown/shared bytes retained, and Plan edits the local allowance/reset day. Demo mode shows deterministic fictional values. Theme roles, typography, and shape tokens live in `src/theme/index.ts`.
 
 ## Product direction
 
 The Android data source is a local Kotlin Expo module using `NetworkStatsManager` with the special Usage Access AppOps flow and an explicit route to Android Settings. The app re-checks access on resume and handles revocation. This is an experimental manual-test integration; physical-device feasibility, OEM support, accessibility, privacy and release gates remain open. See `PLAN.md` for the staged plan and limitations.
 
-All three tabs currently receive one explicitly selected snapshot from the demo-only usage provider. The provider reads the demo repository once per mount and does not silently fall back to fixture values on failure. A future native adapter is out of scope until the physical-device feasibility decision at DB-008; it must be selected explicitly rather than used as an implicit fallback.
+Device mode is provided by the local Android module and demo mode is selected
+explicitly; a native failure never silently falls back to fictional values.

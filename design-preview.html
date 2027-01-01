@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DataBloom reference design</title>
+  <style>
+    :root {
+      --canvas: #dfe7eb;
+      --phone: #f4f5fa;
+      --ink: #17191e;
+      --muted: #686b73;
+      --tile: #ffffffb8;
+      --line: #ffffff;
+      --black: #161719;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 20% 18%, #ffffff54 0 1px, transparent 2px) 0 0 / 13px 13px,
+        radial-gradient(circle at 70% 70%, #aebbc455 0 1px, transparent 2px) 4px 5px / 17px 17px,
+        var(--canvas);
+      font: 15px/1.35 Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    button { font: inherit; cursor: pointer; }
+    .stage { min-height: 100vh; display: grid; place-items: center; padding: 26px; position: relative; }
+    .object { position: absolute; opacity: .72; filter: blur(.2px); }
+    .flower { width: 130px; height: 130px; left: -24px; top: 14%; transform: rotate(-18deg); }
+    .flower i { position: absolute; width: 58px; height: 94px; border: 9px solid #bdc7cc; border-radius: 55% 45% 55% 45%; background: linear-gradient(120deg,#ffffffaa,#9ba8ad88); box-shadow: inset 4px 3px 8px #ffffff, 5px 8px 13px #82909955; }
+    .flower i:nth-child(1){left:36px;top:0;transform:rotate(18deg)} .flower i:nth-child(2){left:1px;top:39px;transform:rotate(-72deg)} .flower i:nth-child(3){left:66px;top:42px;transform:rotate(72deg)} .flower i:nth-child(4){left:37px;top:55px;transform:rotate(180deg)}
+    .flower b { position:absolute; left:51px; top:52px; width:27px; height:27px; border-radius:50%; background:#d9e1e4; border:6px solid #a8b5ba; z-index:2; }
+    .key { width:180px; height:125px; right:-22px; top:10%; transform:rotate(24deg); }
+    .key::before { content:""; position:absolute; width:92px; height:25px; top:46px; left:35px; border:10px solid #e26790; border-radius:18px; transform:rotate(-18deg); background:#ffb4c6; box-shadow:inset 4px 4px 4px #fff8,4px 5px 8px #7d8b934d; }
+    .key::after { content:""; position:absolute; width:36px; height:36px; top:17px; left:20px; border:9px solid #e26790; border-radius:50%; background:#f8a3bc; box-shadow:inset 3px 3px 5px #fff8; }
+    .key span { position:absolute; width:14px; height:50px; top:56px; left:117px; background:#53afd1; border-radius:8px; transform:rotate(-18deg); box-shadow:inset 3px 3px 3px #fff8; }
+    .key span::after { content:""; position:absolute; width:28px; height:17px; bottom:0; right:-8px; border-radius:4px; border:5px solid #53afd1; }
+    .phone { width:min(100%, 460px); height:min(900px, calc(100vh - 38px)); min-height:720px; padding:19px 22px 98px; position:relative; overflow:hidden; border-radius:45px; background:var(--phone); box-shadow:0 28px 70px #59666d44, 0 1px 0 #ffffff; }
+    .phone::before { content:""; position:absolute; left:50%; top:9px; width:78px; height:5px; border-radius:8px; transform:translateX(-50%); background:#1d1f2266; }
+    .status { display:flex; justify-content:space-between; padding:0 4px 16px; font-weight:750; font-size:13px; }
+    .top { display:flex; align-items:center; gap:12px; }
+    .avatar { width:45px; height:45px; display:grid; place-items:center; border-radius:50%; background:#1d1e20; color:white; font-weight:800; font-size:18px; }
+    .identity { flex:1; font-size:17px; font-weight:750; }
+    .identity small { display:block; color:var(--muted); font-size:12px; font-weight:500; }
+    .bell { width:45px; height:45px; display:grid; place-items:center; border:0; border-radius:50%; background:#fff; font-size:20px; }
+    .heading { margin:28px 0 20px; position:relative; z-index:1; }
+    .heading small { color:var(--muted); font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+    h1 { max-width:340px; margin:6px 0 0; font-size:46px; line-height:.98; letter-spacing:-.075em; font-weight:760; }
+    .hero-art { position:absolute; width:155px; height:125px; right:-12px; top:112px; z-index:0; opacity:.95; }
+    .hero-art::before { content:""; position:absolute; width:64px; height:64px; top:10px; left:20px; border:9px solid #e26790; border-radius:50%; transform:rotate(28deg); box-shadow:inset 3px 3px 4px #fff8; }
+    .hero-art::after { content:""; position:absolute; width:91px; height:20px; top:65px; left:45px; border:8px solid #49a9cf; border-radius:16px; transform:rotate(24deg); box-shadow:inset 3px 3px 4px #fff8; }
+    .search { height:58px; display:flex; align-items:center; gap:10px; padding:0 7px 0 17px; border:1px solid #fff; border-radius:30px; background:#fff9; color:var(--muted); box-shadow:inset 0 1px 4px #fff; }
+    .search strong { color:var(--ink); font-size:21px; font-weight:400; }
+    .spark { width:46px; height:46px; display:grid; place-items:center; margin-left:auto; border:0; border-radius:50%; background:var(--black); color:white; font-size:19px; }
+    .section-title { display:flex; align-items:end; justify-content:space-between; margin:25px 0 11px; }
+    h2 { margin:0; font-size:18px; letter-spacing:-.025em; }
+    .section-title small { color:var(--muted); }
+    .carousel { display:flex; gap:10px; overflow:hidden; margin-right:-22px; }
+    .event { min-width:285px; display:flex; align-items:center; gap:12px; padding:10px; border:1px solid #fff; border-radius:23px; background:#fff9; box-shadow:0 5px 18px #9daab31c; }
+    .event-art { width:76px; height:76px; flex:none; border-radius:18px; background:linear-gradient(135deg,#f6f2e8,#bcd5d0); position:relative; overflow:hidden; }
+    .event-art::before { content:""; position:absolute; width:33px; height:47px; left:12px; bottom:8px; border-radius:5px; background:#fff; box-shadow:38px -12px 0 #d5e4dc; }
+    .event strong { display:block; font-size:15px; }
+    .event span { color:var(--muted); font-size:13px; }
+    .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .tile { min-height:127px; padding:16px; position:relative; overflow:hidden; border:1px solid #fff; border-radius:22px; background:#fff9; box-shadow:0 5px 18px #9daab31c; }
+    .tile .tile-icon { font-size:22px; margin-bottom:14px; }
+    .tile strong { display:block; font-size:16px; }
+    .tile span { color:var(--muted); font-size:13px; }
+    .tile.accent::after { content:""; position:absolute; width:64px; height:64px; right:-19px; bottom:-23px; border-radius:50%; background:#7bd0d9aa; }
+    .tile.pink::after { content:""; position:absolute; width:58px; height:58px; right:-14px; bottom:-20px; border-radius:50%; background:#f2a5c2aa; }
+    .screen { display:none; height:100%; overflow:auto; scrollbar-width:none; }
+    .screen::-webkit-scrollbar { display:none; }
+    .screen.active { display:block; }
+    .app-row { display:grid; grid-template-columns:35px 1fr auto; gap:10px; align-items:center; padding:14px 0; border-top:1px solid #ffffff; }
+    .rank { width:35px; height:35px; display:grid; place-items:center; border-radius:13px; background:#fff; font-weight:800; }
+    .app-row strong,.app-row small { display:block; } .app-row small { color:var(--muted); } .bytes { font-weight:750; }
+    .form { display:grid; gap:12px; padding:16px; border:1px solid #fff; border-radius:22px; background:#fff9; }
+    .form label { color:var(--muted); font-size:13px; font-weight:700; } .form input { width:100%; margin-top:6px; border:1px solid #fff; border-radius:14px; padding:13px; background:#fff9; color:var(--ink); font:inherit; }
+    .save { padding:14px; border:0; border-radius:22px; background:var(--black); color:#fff; font-weight:750; }
+    .nav { position:absolute; left:22px; right:22px; bottom:17px; z-index:5; display:grid; grid-template-columns:repeat(3,1fr); gap:5px; padding:6px; border-radius:33px; background:var(--black); color:#fff; box-shadow:0 8px 24px #59606633; }
+    .nav button { min-height:52px; border:0; border-radius:27px; background:transparent; color:#fff; font-size:22px; }
+    .nav button.active { background:#fff; color:var(--black); }
+    .nav button span { display:none; margin-left:4px; font-size:10px; font-weight:700; vertical-align:middle; }
+    .nav button.active span { display:inline; }
+    @media(max-width:650px){.stage{padding:0}.phone{width:100%;height:100vh;min-height:680px;border-radius:0;box-shadow:none}.object{display:none}}
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="object flower"><i></i><i></i><i></i><i></i><b></b></div>
+    <div class="object key"><span></span></div>
+    <main class="phone">
+      <div class="screen active" id="home">
+        <div class="status"><span>9:41</span><span>••• ◉ ▰</span></div>
+        <div class="top"><div class="avatar">D</div><div class="identity">Hey, there<small>DataBloom · Device data</small></div><button class="bell">♧</button></div>
+        <div class="heading"><small>Wednesday, June 18</small><h1>See your network clearly</h1></div><div class="hero-art"></div>
+        <div class="search"><strong>⌕</strong><span>Search by app or network…</span><button class="spark">✦</button></div>
+        <div class="section-title"><h2>Current cycle</h2><small>Approximate</small></div>
+        <div class="tiles"><div class="tile accent"><div class="tile-icon">◒</div><strong>4.82 GB</strong><span>Total usage</span></div><div class="tile pink"><div class="tile-icon">⌁</div><strong>3.18 GB</strong><span>Remaining</span></div></div>
+        <div class="section-title"><h2>Network split</h2><small>Jun 1–18</small></div>
+        <div class="carousel"><div class="event"><div class="event-art"></div><div><strong>Mobile data</strong><span>2.91 GB · cellular</span></div></div><div class="event"><div class="event-art"></div><div><strong>Wi‑Fi</strong><span>1.91 GB · local</span></div></div></div>
+        <div class="section-title"><h2>Recent days</h2><small>View all</small></div>
+        <div class="tiles"><div class="tile"><strong>Today</strong><span>1.42 GB</span></div><div class="tile"><strong>Tuesday</strong><span>890 MB</span></div></div>
+      </div>
+      <div class="screen" id="apps">
+        <div class="status"><span>9:41</span><span>••• ◉ ▰</span></div>
+        <div class="top"><div class="avatar">D</div><div class="identity">Hey, there<small>DataBloom · Device data</small></div><button class="bell">♧</button></div>
+        <div class="heading"><small>Current cycle</small><h1>Mobile apps</h1></div>
+        <div class="search"><strong>⌕</strong><span>Search apps…</span><button class="spark">✦</button></div>
+        <div class="section-title"><h2>Top usage</h2><small>2.91 GB</small></div>
+        <div class="form"><div class="app-row" style="border:0"><div class="rank">1</div><div><strong>Video Stream</strong><small>48% · resolved</small></div><div class="bytes">1.40 GB</div></div><div class="app-row"><div class="rank">2</div><div><strong>Social Garden</strong><small>23% · resolved</small></div><div class="bytes">671 MB</div></div><div class="app-row"><div class="rank">3</div><div><strong>Unattributed usage</strong><small>18% · unknown UID</small></div><div class="bytes">524 MB</div></div><div class="app-row"><div class="rank">4</div><div><strong>System services</strong><small>11% · shared UID</small></div><div class="bytes">315 MB</div></div></div>
+        <div class="section-title"><h2>Wi‑Fi total</h2><small>1.91 GB</small></div><div class="tile"><strong>Aggregate network usage</strong><span>Kept separate from mobile app shares.</span></div>
+      </div>
+      <div class="screen" id="plan">
+        <div class="status"><span>9:41</span><span>••• ◉ ▰</span></div>
+        <div class="top"><div class="avatar">D</div><div class="identity">Hey, there<small>DataBloom · On this device</small></div><button class="bell">♧</button></div>
+        <div class="heading"><small>Settings</small><h1>Your plan</h1></div>
+        <div class="search"><strong>⌕</strong><span>Search settings…</span><button class="spark">✦</button></div>
+        <div class="section-title"><h2>Local allowance</h2><small>Not carrier data</small></div>
+        <div class="form"><label>Monthly allowance<input value="8 GB"></label><label>Reset day<input value="1"></label><button class="save">Save plan</button></div>
+        <div class="section-title"><h2>Access & privacy</h2></div>
+        <div class="tiles"><div class="tile"><div class="tile-icon">⌁</div><strong>Usage Access</strong><span>Granted</span></div><div class="tile"><div class="tile-icon">⌂</div><strong>Local only</strong><span>No uploads</span></div></div>
+      </div>
+      <nav class="nav"><button class="active" data-screen="home">⌂<span>Home</span></button><button data-screen="apps">◌<span>Apps</span></button><button data-screen="plan">♡<span>Plan</span></button></nav>
+    </main>
+  </div>
+  <script>
+    document.querySelectorAll('.nav button').forEach(button => button.addEventListener('click', () => {
+      document.querySelectorAll('.nav button').forEach(item => item.classList.toggle('active', item === button));
+      document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.id === button.dataset.screen));
+    }));
+  </script>
+</body>
+</html>

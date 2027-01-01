@@ -46,6 +46,12 @@ test('decodes available results to bigint and clones bucket arrays', () => {
   assert.notEqual(result.buckets[0].packageNames, bucket.packageNames);
 });
 
+test('accepts a separate Wi-Fi usage scope', () => {
+  const result = decoded({ ...available, scope: 'wifi' });
+  assert.equal(result.kind, 'available');
+  assert.equal(result.scope, 'wifi');
+});
+
 test('decodes each non-available result as a distinct valid outcome', () => {
   assert.deepEqual(
     decoded({
@@ -89,7 +95,7 @@ test('rejects empty results with missing or malformed scope', () => {
   };
   assert.equal(decodeUsageReadResult(empty).kind, 'invalid');
   assert.equal(decodeUsageReadResult({ ...empty, scope: undefined }).kind, 'invalid');
-  assert.equal(decodeUsageReadResult({ ...empty, scope: 'wifi' }).kind, 'invalid');
+  assert.equal(decodeUsageReadResult({ ...empty, scope: 'cellular' }).kind, 'invalid');
 });
 
 test('accepts byte sums larger than the JavaScript safe integer range', () => {

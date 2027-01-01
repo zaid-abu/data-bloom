@@ -1,12 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Text, useTheme } from 'react-native-paper';
+import { Activity } from 'lucide-react-native';
+import { Text } from 'react-native-paper';
 
 import { demoUsageRepository } from './demo-repository';
 import type { UsageSnapshot } from './types';
-import type { MD3Theme } from 'react-native-paper';
-import { spacing } from '@/theme';
+import { UsageCard, UsageScreenLayout } from './usage-screen-layout';
 
 type DemoUsageState =
   | { status: 'loading' }
@@ -52,35 +50,21 @@ export function useDemoUsage(): DemoUsageState {
 }
 
 export function DemoUsagePlaceholder({ kind }: { kind: 'loading' | 'unavailable' }) {
-  const theme = useTheme<MD3Theme>();
   const message =
-    kind === 'loading' ? 'Loading fictional demo data...' : 'Demo data is currently unavailable.';
+    kind === 'loading' ? 'Loading the fictional preview…' : 'The fictional preview is unavailable.';
 
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safeArea, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.content}>
-        <Text variant="labelLarge" style={{ color: theme.colors.primary }}>
-          Demo data
+    <UsageScreenLayout
+      title="Demo preview"
+      source="Demo data · fictional"
+      subtitle="This mode never represents device measurements."
+      icon={Activity}>
+      <UsageCard featured>
+        <Text accessibilityLiveRegion="polite" variant="bodyLarge">{message}</Text>
+        <Text variant="bodyMedium">
+          Device mode is the default. Switch modes from Plan & settings when the native reader is available.
         </Text>
-        <Text
-          accessibilityLiveRegion="polite"
-          variant="bodyLarge"
-          style={{ color: theme.colors.onSurfaceVariant }}>
-          {message}
-        </Text>
-      </View>
-    </SafeAreaView>
+      </UsageCard>
+    </UsageScreenLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-  content: {
-    gap: spacing.md,
-    padding: spacing.lg,
-  },
-});

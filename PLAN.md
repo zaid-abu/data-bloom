@@ -19,7 +19,7 @@ first or deferring all native work. Revisit after grant/deny/revoke, bounded
 mobile/Wi-Fi traffic and attribution tests on the physical device.
 
 The test build starts in device mode, with an explicit separate demo option.
-It queries combined mobile usage on demand on Android 10+ using a null
+It queries separate combined-mobile and Wi-Fi usage on demand on Android 10+ using a null
 subscriber ID. The query is scoped to the Android user. No usage is saved or
 sent off-device. Only the optional user-entered plan is saved locally and
 excluded from backup. Reads use the device's current local time zone; changing

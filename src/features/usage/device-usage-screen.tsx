@@ -13,12 +13,12 @@ import { UsageCard, UsageScreenLayout, usageScreenStyles } from './usage-screen-
 
 const messages = {
   checking: 'Checking Android Usage Access…',
-  ready: 'Refresh to read combined mobile data and app usage from Android. Readings stay on this device and may differ from your carrier.',
-  reading: 'Reading mobile data from Android…',
-  denied: 'Usage Access is off. You can enable it in Android Settings or keep using Plan without it.',
-  unsupported: 'This build or device does not support the mobile-data reader. It needs a native DataBloom build on an Android 10 or later phone with mobile networking.',
-  empty: 'Android returned no accounted mobile data for this period.',
-  error: 'Could not read mobile data from Android. Try refreshing.',
+  ready: 'Refresh to read mobile and Wi‑Fi usage from Android. Readings stay on this device and are accounting estimates.',
+  reading: 'Reading mobile and Wi‑Fi usage from Android…',
+  denied: 'Usage Access is off. Enable it in Android Settings to read mobile and Wi‑Fi totals.',
+  unsupported: 'This build or device does not support the network reader. Use a native DataBloom build on Android 10 or later.',
+  empty: 'Android returned no accounted mobile data for this period. Wi‑Fi may still have a separate result.',
+  error: 'Could not read network usage from Android. Try refreshing.',
 };
 
 function periodLabel(window: UsageWindow) {
@@ -30,31 +30,46 @@ type Reading = Extract<DeviceUsageState, { status: 'available' }> | Extract<Devi
 function UsageOverview({ reading, statusCard }: { reading: Reading; statusCard: ReactNode }) {
   const { colors } = useTheme<MD3Theme>();
   const { planState } = useDeviceUsage();
-  const { result, days } = reading;
+  const { mobile, wifi, days } = reading;
+  const result = mobile;
   const plan = planState.plan;
-  const allowance = plan && parseAllowanceGb(plan.allowanceGb);
-  const share = allowance === null ? null : getByteShare(result.bytes, allowance);
-  const peak = days.reduce((largest, day) => day.bytes !== null && day.bytes > largest ? day.bytes : largest, 0n);
+  const allowance = plan ? parseAllowanceGb(plan.allowanceGb) : null;
+  const mobileBytes = result.kind === 'available' ? result.bytes : 0n;
+  const wifiBytes = wifi.kind === 'available' ? wifi.bytes : 0n;
+  const share = allowance === null ? null : getByteShare(mobileBytes, allowance);
+  const peak = days.reduce((largest, day) => {
+    const total = (day.mobileBytes ?? 0n) + (day.wifiBytes ?? 0n);
+    return total > largest ? total : largest;
+  }, 0n);
 
   return (
     <>
       <UsageCard featured>
-        <Text variant="labelLarge" style={{ color: colors.onPrimaryContainer }}>
-          {plan ? 'CURRENT PLAN CYCLE' : 'THIS CALENDAR MONTH'}
-        </Text>
-        <Text variant="displaySmall" style={{ color: colors.onPrimaryContainer }}>
-          {formatBytes(result.bytes)}
-        </Text>
-        <Text variant="bodyMedium" style={{ color: colors.onPrimaryContainer }}>
-          {result.bytes.toString()} bytes of combined mobile data
-        </Text>
+        <View style={styles.heroTop}>
+          <View>
+            <Text variant="labelLarge" style={{ color: colors.onSurfaceVariant }}>
+              {plan ? 'CURRENT PLAN CYCLE' : 'THIS CALENDAR MONTH'}
+            </Text>
+            <Text variant="displaySmall" style={{ color: colors.onSurface }}>
+              {formatBytes(mobileBytes + wifiBytes)}
+            </Text>
+            <Text variant="bodyMedium" style={{ color: colors.onSurfaceVariant }}>
+              Total network usage
+            </Text>
+          </View>
+          <View style={[styles.ring, { borderColor: colors.onSurface }]}>
+            <Text variant="titleMedium" style={{ color: colors.onSurface }}>
+              {share?.label ?? '—'}
+            </Text>
+          </View>
+        </View>
         {allowance !== null && share !== null && (
           <>
-            <Text variant="bodyMedium" style={{ color: colors.onPrimaryContainer }}>
+            <Text variant="bodyMedium" style={{ color: colors.onSurface }}>
               {share.label} of your {formatBytes(allowance)} allowance.{' '}
-              {result.bytes > allowance
-                ? `${formatBytes(result.bytes - allowance)} over the allowance.`
-                : `${formatBytes(remainingBytes(result.bytes, allowance))} remaining.`}
+              {mobileBytes > allowance
+                ? `${formatBytes(mobileBytes - allowance)} over the allowance.`
+                : `${formatBytes(remainingBytes(mobileBytes, allowance))} remaining.`}
             </Text>
             <View importantForAccessibility="no-hide-descendants">
               <ProgressBar progress={share.progress} color={colors.primary} />
@@ -64,19 +79,25 @@ function UsageOverview({ reading, statusCard }: { reading: Reading; statusCard: 
       </UsageCard>
       {statusCard}
       <UsageCard>
-        <Text accessibilityRole="header" variant="titleLarge">Recent daily usage</Text>
+        <Text accessibilityRole="header" variant="titleLarge">Recent usage</Text>
         <Text variant="bodyMedium">
-          Up to seven local days in this period. Today is partial. Android’s accounting windows can
-          make daily figures differ from the cycle total.
+          Up to seven local days. Today is partial. Mobile and Wi‑Fi are shown separately because
+          Android’s accounting windows can differ from the cycle total.
         </Text>
         {days.map((day) => {
-          const ratio = day.bytes === null ? null : getByteShare(day.bytes, peak);
+          const total = (day.mobileBytes ?? 0n) + (day.wifiBytes ?? 0n);
+          const ratio = total === 0n ? null : getByteShare(total, peak);
           return (
             <View key={day.startEpochMs} style={styles.dailyRow}>
               <Text variant="bodyMedium">
                 {new Date(day.startEpochMs).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
                 {' · '}
-                {day.bytes === null ? (day.empty ? 'No data reported' : 'Unavailable') : formatBytes(day.bytes)}
+                {formatBytes(total)}
+              </Text>
+              <Text variant="bodySmall">
+                {day.mobileBytes === null && day.wifiBytes === null
+                  ? 'No data reported'
+                  : `${formatBytes(day.mobileBytes ?? 0n)} mobile · ${formatBytes(day.wifiBytes ?? 0n)} Wi‑Fi`}
               </Text>
               {ratio !== null && (
                 <View importantForAccessibility="no-hide-descendants">
@@ -87,11 +108,25 @@ function UsageOverview({ reading, statusCard }: { reading: Reading; statusCard: 
           );
         })}
       </UsageCard>
+      <View style={styles.transportGrid}>
+        <View style={[styles.transportTile, { backgroundColor: colors.surface }]}>
+          <Text variant="labelLarge">MOBILE</Text>
+          <Text variant="titleLarge">{formatBytes(mobileBytes)}</Text>
+          <Text variant="bodySmall">Cellular data</Text>
+        </View>
+        <View style={[styles.transportTile, { backgroundColor: colors.surface }]}>
+          <Text variant="labelLarge">WI‑FI</Text>
+          <Text variant="titleLarge">{formatBytes(wifiBytes)}</Text>
+          <Text variant="bodySmall">Local networks</Text>
+        </View>
+      </View>
     </>
   );
 }
 
-function AppsBreakdown({ result }: { result: AvailableUsage }) {
+type NetworkResult = AvailableUsage | Extract<DeviceUsageState, { status: 'empty' }>['wifi'];
+
+function AppsBreakdown({ result, wifi }: { result: AvailableUsage; wifi: NetworkResult }) {
   const { colors } = useTheme<MD3Theme>();
   const rows = buildAppRows(result);
   const unidentified = rows.reduce((sum, row) => row.id.startsWith('app-') ? sum : sum + row.bytes, 0n);
@@ -99,7 +134,7 @@ function AppsBreakdown({ result }: { result: AvailableUsage }) {
   return (
     <>
       <UsageCard>
-        <Text accessibilityRole="header" variant="titleLarge">Interval total: {formatBytes(result.bytes)}</Text>
+        <Text accessibilityRole="header" variant="titleLarge">Mobile interval: {formatBytes(result.bytes)}</Text>
         {result.attribution === 'aggregate' ? (
           <Text variant="bodyMedium">Android reported a total, but a reconcilable app breakdown is unavailable.</Text>
         ) : (
@@ -112,6 +147,15 @@ function AppsBreakdown({ result }: { result: AvailableUsage }) {
             </Text>
           </>
         )}
+      </UsageCard>
+      <UsageCard>
+        <Text accessibilityRole="header" variant="titleLarge">
+          Wi‑Fi interval: {wifi.kind === 'available' ? formatBytes(wifi.bytes) : 'No data reported'}
+        </Text>
+        <Text variant="bodyMedium">
+          Wi‑Fi is kept separate from mobile so app shares are not mixed. Android may return only an
+          aggregate Wi‑Fi total on some devices.
+        </Text>
       </UsageCard>
       {result.attribution === 'uid' && rows.map((row, index) => {
         const share = getByteShare(row.bytes, result.bytes);
@@ -137,7 +181,7 @@ export function DeviceUsageScreen({ section }: { section: 'home' | 'apps' }) {
   const { state, refresh, planState, savingPlan } = useDeviceUsage();
   const busy = state.status === 'checking' || state.status === 'reading';
   const reading = state.status === 'available' || state.status === 'stale' ? state : null;
-  const result = reading?.result ?? (state.status === 'empty' ? state.result : null);
+  const result = reading?.mobile ?? (state.status === 'empty' ? state.result : null);
   const message = state.status === 'available'
     ? 'Approximate Android accounting. Recent traffic may take time to appear.'
     : state.status === 'stale'
@@ -169,15 +213,41 @@ export function DeviceUsageScreen({ section }: { section: 'home' | 'apps' }) {
 
   return (
     <UsageScreenLayout
-      title={section === 'home' ? 'Your mobile usage' : 'Apps by mobile usage'}
+      title={section === 'home' ? 'Overview' : 'Mobile usage'}
       source={result ? 'Device data · test build' : 'Device mode · test build'}
       icon={section === 'home' ? Activity : Grid2X2}>
       {reading && section === 'home' ? <UsageOverview reading={reading} statusCard={statusCard} /> : statusCard}
-      {reading && section === 'apps' && <AppsBreakdown result={reading.result} />}
+      {reading && section === 'apps' && reading.mobile.kind === 'available' && (
+        <AppsBreakdown result={reading.mobile} wifi={reading.wifi} />
+      )}
+      {reading && section === 'apps' && reading.mobile.kind === 'empty' && (
+        <UsageCard>
+          <Text variant="bodyMedium">
+            No mobile app attribution was returned for this interval. Wi‑Fi is shown separately above
+            when Android reports it.
+          </Text>
+        </UsageCard>
+      )}
     </UsageScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
+  heroTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  ring: {
+    alignItems: 'center',
+    borderRadius: 48,
+    borderWidth: 8,
+    height: 88,
+    justifyContent: 'center',
+    width: 88,
+  },
+  transportGrid: { flexDirection: 'row', gap: spacing.md },
+  transportTile: {
+    borderRadius: spacing.md,
+    flex: 1,
+    gap: spacing.xs,
+    padding: spacing.md,
+  },
   dailyRow: { gap: spacing.xs },
 });
