@@ -402,10 +402,10 @@ Gate checkboxes are evidence gates, not a substitute for task status. A checked 
 - [x] **DB-001 - Expo baseline and project identity** - Status: done - Depends on: DB-000. Confirm Expo SDK 58, Router entry and typed routes, React Native/Paper versions, app name/slug/scheme, Android-only platforms, and provisional package ID. Avoid generator reruns and preserve existing files. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection). **DoD:** cleanly documented baseline and config inspection; no accidental iOS target or unreviewed identity change.
 - [ ] **DB-002 - Home, Apps, and Plan navigation** - Status: planned - Depends on: DB-001. Establish and maintain the three tab route structure under `src/app/(tabs)/`; ensure labels, selected state, safe areas, and navigation destinations remain coherent. **DoD:** all three routes load in the dev client and each has a clear demo/real-data boundary.
 - [ ] **DB-003 - Paper MD3 Expressive design tokens** - Status: planned - Depends on: DB-001. Centralize light/dark color roles, typography, shape, and spacing in `src/theme/index.ts`; use semantic tokens in screens rather than local color literals. **DoD:** light/dark theme behavior is consistent and token use has no missing contrast-critical roles.
-- [ ] **DB-004 - Demo repository seam** - Status: in progress - Depends on: DB-001. Keep UI consumption behind a repository boundary in `src/features/usage/`; fixture values remain deterministic and clearly labeled. Define the path to a native repository without mixing native calls into screen components. Evidence: [K03](#k03-coding-only-demo-repository-seam). **DoD:** fixture behavior is testable and screens do not imply that demo values came from the device.
+- [x] **DB-004 - Demo repository seam** - Status: done - Depends on: DB-001. Keep UI consumption behind a repository boundary in `src/features/usage/`; fixture values remain deterministic and clearly labeled. Define the path to a native repository without mixing native calls into screen components. Evidence: [K03](#k03-coding-only-demo-repository-seam), [K06](#k06-js-verification-resumed). **DoD:** fixture behavior is testable and screens do not imply that demo values came from the device.
 - [x] **DB-005 - Development client and EAS profiles** - Status: done - Depends on: DB-001. Preserve `expo-dev-client` and development, preview, and production Android EAS profiles. Confirm intended APK/AAB distribution behavior and state that `com.databloom.app` is provisional. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection). **DoD:** public config and profile review matches the documented development/preview/production workflow. This is config/profile review only, not evidence of an EAS or native build.
 - [x] **DB-006 - Clean-install validation** - Status: done - Depends on: DB-001, DB-005. Validate Node 24/npm with the lockfile via `npm ci` in an appropriate clean environment; do not delete a contributor's existing `node_modules` as a shortcut. Evidence: [K02](#k02-clean-room-install). **DoD:** clean install succeeds with recorded versions and no lockfile mutation; any platform-specific install issue is recorded.
-- [ ] **DB-007 - Android development-client launch** - Status: planned - Depends on: DB-005, DB-006. Run the app on Android through the development-client workflow, not only Expo Go. Record Android SDK/build-tools, device or emulator, launch outcome, and logs. **DoD:** app launches and the three demo tabs are reachable on an Android runtime; this is not yet the usage-access acceptance gate.
+- [ ] **DB-007 - Android development-client launch** - Status: blocked - Depends on: DB-005, DB-006. Run the app on Android through the development-client workflow, not only Expo Go. Record Android SDK/build-tools, device or emulator, launch outcome, and logs. Evidence: [K07](#k07-android-sandbox-prebuild-and-export), [K08](#k08-android-host-provisioning-partial). **DoD:** app launches and the three demo tabs are reachable on an Android runtime; this is not yet the usage-access acceptance gate.
 
 ### Feasibility and native source
 
@@ -476,9 +476,9 @@ Gate checkboxes are evidence gates, not a substitute for task status. A checked 
 - [ ] G22 - Large text, reduced motion, contrast, and touch targets reviewed.
 - [ ] G23 - Notification opt-in/opt-out and deduplication tested, if shipped.
 - [ ] G24 - Synthetic fixtures cover expected edge scenarios.
-- [x] G25 - Lint, typecheck, and automated tests pass with evidence. Evidence: `npm run lint`, `npm run typecheck`, and `npm test` exit 0; 2 tests passed, Node emitted the recorded module-type warning.
-- [x] G26 - Expo dependency check and public config inspection recorded. Evidence: `npx expo install --check` exit 0 (`Dependencies are up to date`); `npx expo config --type public` exit 0.
-- [x] G27 - Android export succeeds and is explicitly treated as JS-only evidence. Evidence: `CI=1 npx expo export --platform android` exit 0, Android bundle exported to `dist`; not native/device evidence.
+- [x] G25 - Lint, typecheck, and automated tests pass with evidence. Historical evidence: `npm run lint`, `npm run typecheck`, and `npm test` exit 0; 2 tests passed, Node emitted the recorded module-type warning. Current baseline: [K06](#k06-js-verification-resumed) records lint, typecheck, and test outcomes, including the initial lint failure and subsequent passing runs; `npm test` reports 23 passed, 0 failed, with existing module-type warnings.
+- [x] G26 - Expo dependency check and public config inspection recorded. Historical evidence: `npx expo install --check` exit 0 (`Dependencies are up to date`); `npx expo config --type public` exit 0. Current baseline: [K06](#k06-js-verification-resumed).
+- [x] G27 - Android export succeeds and is explicitly treated as JS-only evidence. Evidence: `CI=1 npx expo export --platform android` exit 0, Android bundle exported to `dist`; not native/device evidence. Current sandbox export: [K07](#k07-android-sandbox-prebuild-and-export).
 - [ ] G28 - Physical device matrix, including OEM/API limitations, is documented.
 - [ ] G29 - Full physical Android onboarding-to-revocation loop is complete.
 - [ ] G30 - Play policy/privacy, EAS profile/signing, and release checklist approved.
@@ -595,6 +595,63 @@ Artifact / log reference (redacted): Static source reread only; no runtime artif
 Follow-up issue / owner: Complete DB-007/G04, then DB-008/G06 physical-device feasibility before native work; maintain all applicable gates unchecked until their required evidence exists.
 ```
 
+### K06 - JS verification resumed
+
+Evidence template format: [evidence template](#evidence-template).
+
+```text
+Evidence ID: K06
+Related DB item / gate: DB-004, G25, G26
+Date: 2027-01-01
+Operator: Project maintainer and main agent
+Device / emulator and Android API / OEM (if applicable): Not run; JavaScript/tooling checks only
+Node / npm / Expo versions (if applicable): Node v24.11.1; npm 11.6.2; resolved Expo SDK 58.0.0
+Exact command or reproducible steps: Run `npm run lint`, `npm run typecheck`, `npm test`, `npx expo install --check`, and `npx expo config --type public`. After the initial lint finding, apply the copy-only fix in source commit 16c4403 and rerun `npm run lint` twice independently.
+Exit code / observed result: Initial `npm run lint` exit 1 with `react/no-unescaped-entities` at `src/app/(tabs)/index.tsx:138`. After the copy-only fix in 16c4403, `npm run lint` exit 0, independently repeated. `npm run typecheck` exit 0. `npm test` exit 0, 23 passed and 0 failed; main-agent repeat also exit 0 with existing `MODULE_TYPELESS_PACKAGE_JSON` warnings. `npx expo install --check` exit 0 (`Dependencies are up to date`). `npx expo config --type public` exit 0.
+Expected result: The deterministic demo repository fixture behavior remains testable and visibly labeled; current JS lint, typecheck, tests, Expo dependency check, and public config inspection are recorded without implying native validation.
+Observed result and limitations: The demo repository fixture tests passed and their source labels remain. DB-004 DoD is met without a native runtime requirement. G25/G26 JS/tooling evidence is recorded. Public config resolves Android only, provisional package ID `com.databloom.app`, and typed routes enabled. These checks do not establish Android native compilation, installability, permissions, or device behavior. Android toolchain/emulator validation has resumed by user request; native preflight remains in progress.
+Artifact / log reference (redacted): Command results recorded in the verification session; no device artifacts.
+Follow-up issue / owner: Project maintainer to complete the ongoing Android toolchain/emulator preflight and record the actual environment and outcome in a follow-up; keep native/device gates unchecked until their required evidence exists.
+```
+
+### K07 - Android sandbox prebuild and export
+
+Evidence template format: [evidence template](#evidence-template).
+
+```text
+Evidence ID: K07
+Related DB item / gate: DB-007, G27
+Date: 2027-01-01
+Operator: Project maintainer
+Device / emulator and Android API / OEM (if applicable): No emulator or physical device run; sandbox preparation only. Host: Apple Silicon macOS 27.0.
+Node / npm / Expo versions (if applicable): Project Node 24 / npm; resolved Expo SDK 58.0.0
+Exact command or reproducible steps: From clean source commit 16c4403edc7c1500448cd6dfcf998b37d06c45a0, run `git archive --format=tar HEAD | tar -xf - -C "$sandbox"`; run `npm ci`; run `CI=1 npx expo prebuild --platform android --no-install`; run `CI=1 npx expo export --platform android`. Sandbox: `/private/var/folders/n5/0ywwltp54y12_s3629d4tpxr0000gn/T/opencode/databloom-db007.7VAn2J`.
+Exit code / observed result: Archive/extract exit 0. `npm ci` exit 0 with 824 packages installed and 3 moderate audit notices. `CI=1 npx expo prebuild --platform android --no-install` exit 0 and generated `android`. `CI=1 npx expo export --platform android` exit 0 and exported to `dist`.
+Expected result: Clean source installs, Expo Android prebuild and JS export complete. These preparation checks do not substitute for Gradle compilation or an Android runtime launch.
+Observed result and limitations: Resolved Android project configuration reports Gradle 9.4.1, AGP 9.2.1, compile/target/min SDK 37/36/24, Build Tools 37.0.0, NDK 27.1.12297006, and CMake 3.30.5. Project uses Node 24/npm and Expo SDK 58.0.0. No Gradle compilation or emulator run was performed; no physical device was available. Host JDK/Android SDK installation state has not been verified. G27 is supported only by the JS export result; DB-007 remains in progress and G04 remains unchecked.
+Artifact / log reference (redacted): Sandbox path recorded above; generated Android and `dist` artifacts are in that temporary sandbox.
+Follow-up issue / owner: Finish Android SDK/toolchain installation and run the DB-007 development-client launch on an emulator, recording actual host/runtime details. DB-008 physical-device feasibility needs a separately opted-in physical device.
+```
+
+### K08 - Android host provisioning partial
+
+Evidence template format: [evidence template](#evidence-template).
+
+```text
+Evidence ID: K08
+Related DB item / gate: DB-007; G04 remains unchecked; G06 unchanged
+Date: 2027-01-01
+Operator: Project maintainer
+Device / emulator and Android API / OEM (if applicable): No emulator or physical-device run. Host: Apple Silicon arm64 macOS 27.0.
+Node / npm / Expo versions (if applicable): Not applicable to host provisioning; K07 records project Node 24/npm and Expo SDK 58.0.0.
+Exact command or reproducible steps: Install/openjdk@17 and android-commandlinetools via Homebrew; inspect `java -version`, `sdkmanager --version`, `adb version`, `emulator -version`, and `sdkmanager --list_installed`. Attempt Android platform and system-image installation via sdkmanager. Install Android Studio with `HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask android-studio`. In the K07 generated sandbox Android directory, run `JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home ANDROID_HOME="$HOME/Library/Android/sdk" ./gradlew --no-daemon --version`.
+Exit code / observed result: Homebrew 7.0.13; installed openjdk@17 17.0.21.1 and android-commandlinetools cask 17093898. `sdkmanager --version` reported Android CLI 1.1.17205650; `adb version` reported 37.0.3; `emulator -version` reported 37.3.10.0. `sdkmanager --list_installed` confirmed platform-tools 37.0.3, emulator 37.3.10, and Build Tools 37.0.0. The candidate sdkmanager installation command returned 0 but logged `platforms/android-37 not found` and `system-images/android-37/google_apis/arm64-v8a not found`; inventory verified the exact candidates `platforms;android-37.0`, `ndk;27.1.12297006`, `cmake;3.30.5`, and `system-images;android-37.0;google_apis;arm64-v8a`. Gradle wrapper version command exited 0, verified Gradle 9.4.1 running JDK 17.0.21.1. `/opt/homebrew/share/android-commandlinetools/cmdline-tools/latest/bin/sdkmanager --help` exited 0 and did not list `--licenses`; `android sdk --help` exited 0 and provided no interactive license-review command. `HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask android-studio` exited 0; Homebrew reports `android-studio 2026.2.3.7,rabbit3-patch1`.
+Expected result: Record only verified host tooling and provisioning state. No license acceptance, native build, emulator launch, or physical-device acceptance is implied.
+Observed result and limitations: Default SDK path is `$HOME/Library/Android/sdk`. Required platform, NDK 27.1.12297006, CMake 3.30.5, and ARM64 emulator system image are still not installed. The manager unexpectedly created a new SDK license marker without a prompt; that newly created marker was removed, and no terms were accepted on the user's behalf. The installed CLI help did not expose a license-review command. Android Studio is installed at `/Applications/Android Studio.app`; Homebrew cask version is 2026.2.3.7,rabbit3-patch1 (Info.plist short version 2026.2, build AI-262.10968.63.2623.17261753). The IDE was not opened and no licenses were accepted; it is ready for user-interactive license review. Gradle was queried with `--version` only; no compilation, emulator run, or device run occurred. DB-007 remains blocked and G04/G06 remain unchecked.
+Artifact / log reference (redacted): SDK inventory and command output recorded in the provisioning session; Gradle command ran in the K07 sandbox Android directory.
+Follow-up issue / owner: Use Android Studio first-run/SDK Manager interactively to review and accept applicable SDK licenses; do not use an undocumented CLI `--licenses` command. Then install the pinned packages and create the AVD.
+```
+
 Whitespace and file-presence check for `PLAN.md`, `AGENTS.md`, and `README.md`: all present; `grep -n '[[:blank:]]$'` returned no matches.
 
 ## Evidence template
@@ -624,4 +681,4 @@ Follow-up issue / owner:
 - The Android application ID is provisional and must be confirmed before production signing/distribution.
 - Clean-room `npm ci` passed (K02); native Android compilation and physical-device QA remain unverified.
 
-**Next action:** For this coding-only pass, DB-007/G04 and DB-008/G06 are deferred and require Android validation before native data-source work. The user has not made physical device access available. When testing resumes, proceed with DB-007 using the Android toolchain, then prioritize DB-008 physical-device feasibility before native data-source work. Obtain permission before running checks. Keep all device/native gates unchecked until directly observed.
+**Next action:** Use Android Studio first-run/SDK Manager interactively to review/accept applicable SDK licenses, then finish pinned packages/AVD, native build, and DB-007/G04; do not use an undocumented CLI `--licenses` command. Android Studio is installed and ready for interactive license review at `/Applications/Android Studio.app` (Homebrew cask 2026.2.3.7,rabbit3-patch1); it has not been opened and no licenses have been accepted. After DB-007, DB-008/G06 requires a separate authorized physical device.
