@@ -11,6 +11,30 @@ DataBloom is an Android-first Expo starter for a mobile-data usage dashboard. Th
 
 The starter uses Expo SDK 58, Expo Router, React Native Paper MD3 light/dark themes, and an Expo development client. `com.databloom.app` is a provisional Android application ID. EAS has development, preview, and production profiles; there is no iOS target.
 
+### Android local SDK setup
+
+For the local Android development-client workflow, install JDK 17 and these Android SDK components, matching the generated Expo SDK 58 Android configuration:
+
+- Android SDK Platform 37 (compile SDK); target SDK 36 and minimum SDK 24 are generated app settings, not a promise of device support.
+- Android SDK Build-Tools 37.0.0
+- NDK 27.1.12297006 and CMake 3.30.5
+- Android SDK Platform-Tools and Android Emulator
+- An emulator system image matching the host architecture (for example, `arm64-v8a` on Apple Silicon)
+
+Use Android Studio's SDK Manager or the official Android command-line tools to install the components. Review and accept the Android SDK licenses interactively; do not assume licenses or a particular SDK installation are already present.
+
+On Apple Silicon, these optional settings can be used in the current shell. They do not require permanent shell configuration. Set `ANDROID_HOME` only if it is not already set:
+
+```sh
+export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
+if [ -z "${ANDROID_HOME:-}" ]; then
+  export ANDROID_HOME="$HOME/Library/Android/sdk"
+fi
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+```
+
+Launch an authorized emulator, then confirm it is visible with `adb devices`. Run the existing `npm run android` development-client workflow and verify the demo Home, Apps, and Plan tabs. Continuous Native Generation (CNG) output is generated and ignored; native compilation and emulator launch are distinct from physical-device validation. An emulator run does not satisfy DB-008, which still requires physical-device evidence.
+
 ## Install and run
 
 ```sh
