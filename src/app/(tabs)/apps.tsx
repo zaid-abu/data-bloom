@@ -2,13 +2,20 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProgressBar, Surface, Text, useTheme } from 'react-native-paper';
 
-import { DEMO_USAGE_SNAPSHOT, formatBytes } from '@/features/usage/demo-repository';
+import { DemoUsagePlaceholder, useDemoUsage } from '@/features/usage/demo-usage-provider';
+import { formatBytes } from '@/features/usage/format-bytes';
 import type { MD3Theme } from 'react-native-paper';
 import { shape, spacing } from '@/theme';
 
 export default function AppsScreen() {
   const theme = useTheme<MD3Theme>();
-  const rankedApps = [...DEMO_USAGE_SNAPSHOT.apps].sort(
+  const usage = useDemoUsage();
+
+  if (usage.status !== 'ready') {
+    return <DemoUsagePlaceholder kind={usage.status} />;
+  }
+
+  const rankedApps = [...usage.snapshot.apps].sort(
     (left, right) => right.bytes - left.bytes || left.id.localeCompare(right.id),
   );
   const largestBytes = rankedApps[0]?.bytes ?? 1;

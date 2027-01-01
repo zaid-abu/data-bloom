@@ -2,14 +2,22 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProgressBar, Surface, Text, useTheme } from 'react-native-paper';
 
-import { DEMO_USAGE_SNAPSHOT, formatBytes } from '@/features/usage/demo-repository';
+import { DemoUsagePlaceholder, useDemoUsage } from '@/features/usage/demo-usage-provider';
+import { formatBytes } from '@/features/usage/format-bytes';
 import type { MD3Theme } from 'react-native-paper';
 import { shape, spacing } from '@/theme';
 
 export default function HomeScreen() {
   const theme = useTheme<MD3Theme>();
-  const remainingBytes = DEMO_USAGE_SNAPSHOT.allowanceBytes - DEMO_USAGE_SNAPSHOT.usedBytes;
-  const progress = DEMO_USAGE_SNAPSHOT.usedBytes / DEMO_USAGE_SNAPSHOT.allowanceBytes;
+  const usage = useDemoUsage();
+
+  if (usage.status !== 'ready') {
+    return <DemoUsagePlaceholder kind={usage.status} />;
+  }
+
+  const snapshot = usage.snapshot;
+  const remainingBytes = snapshot.allowanceBytes - snapshot.usedBytes;
+  const progress = snapshot.usedBytes / snapshot.allowanceBytes;
 
   return (
     <SafeAreaView
@@ -44,10 +52,10 @@ export default function HomeScreen() {
             CURRENT PERIOD
           </Text>
           <Text variant="displaySmall" style={{ color: theme.colors.onPrimaryContainer }}>
-            {formatBytes(DEMO_USAGE_SNAPSHOT.usedBytes)}
+            {formatBytes(snapshot.usedBytes)}
           </Text>
           <Text variant="bodyMedium" style={{ color: theme.colors.onPrimaryContainer }}>
-            of {formatBytes(DEMO_USAGE_SNAPSHOT.allowanceBytes)} allowance
+            of {formatBytes(snapshot.allowanceBytes)} allowance
           </Text>
           <ProgressBar
             progress={progress}
@@ -68,7 +76,7 @@ export default function HomeScreen() {
                 RESET
               </Text>
               <Text variant="titleLarge" style={{ color: theme.colors.onPrimaryContainer }}>
-                Day {DEMO_USAGE_SNAPSHOT.resetDay}
+                Day {snapshot.resetDay}
               </Text>
             </View>
           </View>

@@ -2,12 +2,20 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Divider, Surface, Text, useTheme } from 'react-native-paper';
 
-import { DEMO_USAGE_SNAPSHOT, formatBytes } from '@/features/usage/demo-repository';
+import { DemoUsagePlaceholder, useDemoUsage } from '@/features/usage/demo-usage-provider';
+import { formatBytes } from '@/features/usage/format-bytes';
 import type { MD3Theme } from 'react-native-paper';
 import { shape, spacing } from '@/theme';
 
 export default function PlanScreen() {
   const theme = useTheme<MD3Theme>();
+  const usage = useDemoUsage();
+
+  if (usage.status !== 'ready') {
+    return <DemoUsagePlaceholder kind={usage.status} />;
+  }
+
+  const snapshot = usage.snapshot;
 
   return (
     <SafeAreaView
@@ -42,14 +50,14 @@ export default function PlanScreen() {
             EXAMPLE MONTHLY LIMIT
           </Text>
           <Text variant="displaySmall" style={{ color: theme.colors.onPrimaryContainer }}>
-            {formatBytes(DEMO_USAGE_SNAPSHOT.allowanceBytes)}
+            {formatBytes(snapshot.allowanceBytes)}
           </Text>
           <Divider style={[styles.divider, { backgroundColor: theme.colors.onPrimaryContainer }]} />
           <Text variant="labelLarge" style={{ color: theme.colors.onPrimaryContainer }}>
             RESET DAY
           </Text>
           <Text variant="titleLarge" style={{ color: theme.colors.onPrimaryContainer }}>
-            Day {DEMO_USAGE_SNAPSHOT.resetDay} of each month
+            Day {snapshot.resetDay} of each month
           </Text>
         </Surface>
 

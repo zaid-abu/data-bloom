@@ -44,3 +44,5 @@ Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`. Home presents
 ## Product direction
 
 The intended Android data source is a local Kotlin Expo module using `NetworkStatsManager` with the special Usage Access AppOps flow and an explicit route to Android Settings. The app must re-check access on resume and handle revocation. See `PLAN.md` for the staged plan and privacy/device requirements. No native integration is implemented yet.
+
+All three tabs currently receive one explicitly selected snapshot from the demo-only usage provider. The provider reads the demo repository once per mount and does not silently fall back to fixture values on failure. A future native adapter is out of scope until the physical-device feasibility decision at DB-008; it must be selected explicitly rather than used as an implicit fallback.
