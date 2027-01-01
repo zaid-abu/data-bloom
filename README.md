@@ -15,13 +15,13 @@ The starter uses Expo SDK 58, Expo Router, React Native Paper MD3 light/dark the
 
 For the local Android development-client workflow, install JDK 17 and these Android SDK components, matching the generated Expo SDK 58 Android configuration:
 
-- Android SDK Platform 37 (compile SDK); target SDK 36 and minimum SDK 24 are generated app settings, not a promise of device support.
+- Android SDK Platform 37.0 (compile SDK); target SDK 36 and minimum SDK 24 are generated app settings, not a promise of device support.
 - Android SDK Build-Tools 37.0.0
 - NDK 27.1.12297006 and CMake 3.30.5
 - Android SDK Platform-Tools and Android Emulator
-- An emulator system image matching the host architecture (for example, `arm64-v8a` on Apple Silicon)
+- An emulator system image matching the host architecture. On this Apple Silicon host, use the API 37.0 Google APIs ARM64 image (`arm64-v8a`); on other hosts, select an image matching that host's architecture.
 
-Use Android Studio's SDK Manager or the official Android command-line tools to install the components. Review and accept the Android SDK licenses interactively; do not assume licenses or a particular SDK installation are already present.
+Use Android Studio's SDK Manager to install the components into the existing `$HOME/Library/Android/sdk` on this Apple Silicon host. To review and accept the Android SDK terms during initial setup, use the first-run setup wizard, or open SDK Manager from **More Actions > SDK Manager** on the welcome screen or **Tools > SDK Manager** with a project open. In SDK Manager, select **Show Package Details** to choose NDK 27.1.12297006 and CMake 3.30.5. The installed Homebrew Android CLI offers no documented `--licenses` flow, so review applicable terms in Android Studio before proceeding and avoid automatic acceptance. Do not assume licenses or any particular SDK components are already present. On other hosts, use that host's Android SDK location and select the matching emulator architecture.
 
 On Apple Silicon, these optional settings can be used in the current shell. They do not require permanent shell configuration. Set `ANDROID_HOME` only if it is not already set:
 

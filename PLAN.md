@@ -405,7 +405,7 @@ Gate checkboxes are evidence gates, not a substitute for task status. A checked 
 - [x] **DB-004 - Demo repository seam** - Status: done - Depends on: DB-001. Keep UI consumption behind a repository boundary in `src/features/usage/`; fixture values remain deterministic and clearly labeled. Define the path to a native repository without mixing native calls into screen components. Evidence: [K03](#k03-coding-only-demo-repository-seam), [K06](#k06-js-verification-resumed). **DoD:** fixture behavior is testable and screens do not imply that demo values came from the device.
 - [x] **DB-005 - Development client and EAS profiles** - Status: done - Depends on: DB-001. Preserve `expo-dev-client` and development, preview, and production Android EAS profiles. Confirm intended APK/AAB distribution behavior and state that `com.databloom.app` is provisional. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection). **DoD:** public config and profile review matches the documented development/preview/production workflow. This is config/profile review only, not evidence of an EAS or native build.
 - [x] **DB-006 - Clean-install validation** - Status: done - Depends on: DB-001, DB-005. Validate Node 24/npm with the lockfile via `npm ci` in an appropriate clean environment; do not delete a contributor's existing `node_modules` as a shortcut. Evidence: [K02](#k02-clean-room-install). **DoD:** clean install succeeds with recorded versions and no lockfile mutation; any platform-specific install issue is recorded.
-- [ ] **DB-007 - Android development-client launch** - Status: blocked - Depends on: DB-005, DB-006. Run the app on Android through the development-client workflow, not only Expo Go. Record Android SDK/build-tools, device or emulator, launch outcome, and logs. Evidence: [K07](#k07-android-sandbox-prebuild-and-export), [K08](#k08-android-host-provisioning-partial). **DoD:** app launches and the three demo tabs are reachable on an Android runtime; this is not yet the usage-access acceptance gate.
+- [ ] **DB-007 - Android development-client launch** - Status: blocked - Depends on: DB-005, DB-006. Run the app on Android through the development-client workflow, not only Expo Go. Record Android SDK/build-tools, device or emulator, launch outcome, and logs. Evidence: [K07](#k07-android-sandbox-prebuild-and-export), [K08](#k08-android-host-provisioning-partial), [K09](#k09-android-sdk-preflight-blocker). **DoD:** app launches and the three demo tabs are reachable on an Android runtime; this is not yet the usage-access acceptance gate.
 
 ### Feasibility and native source
 
@@ -650,6 +650,25 @@ Expected result: Record only verified host tooling and provisioning state. No li
 Observed result and limitations: Default SDK path is `$HOME/Library/Android/sdk`. Required platform, NDK 27.1.12297006, CMake 3.30.5, and ARM64 emulator system image are still not installed. The manager unexpectedly created a new SDK license marker without a prompt; that newly created marker was removed, and no terms were accepted on the user's behalf. The installed CLI help did not expose a license-review command. Android Studio is installed at `/Applications/Android Studio.app`; Homebrew cask version is 2026.2.3.7,rabbit3-patch1 (Info.plist short version 2026.2, build AI-262.10968.63.2623.17261753). The IDE was not opened and no licenses were accepted; it is ready for user-interactive license review. Gradle was queried with `--version` only; no compilation, emulator run, or device run occurred. DB-007 remains blocked and G04/G06 remain unchecked.
 Artifact / log reference (redacted): SDK inventory and command output recorded in the provisioning session; Gradle command ran in the K07 sandbox Android directory.
 Follow-up issue / owner: Use Android Studio first-run/SDK Manager interactively to review and accept applicable SDK licenses; do not use an undocumented CLI `--licenses` command. Then install the pinned packages and create the AVD.
+```
+
+### K09 - Android SDK preflight blocker
+
+Evidence template format: [evidence template](#evidence-template).
+
+```text
+Evidence ID: K09
+Related DB item / gate: DB-007; G04 remains unchecked; G06 unchanged
+Date: 2027-01-01
+Operator: Project maintainer
+Device / emulator and Android API / OEM (if applicable): No emulator or physical-device run. Host: Apple Silicon arm64 macOS 27.0.
+Node / npm / Expo versions (if applicable): Project lint/test environment; Node 24/npm as configured.
+Exact command or reproducible steps: Android SDK preflight and local JDK registration. Register per-user `$HOME/Library/Java/JavaVirtualMachines/databloom-openjdk-17.jdk` as a symlink to `/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk` (no shell profile changes); check `/usr/libexec/java_home -v 17`, `/usr/bin/java -version`, and `$HOME/Library/Android/sdk/emulator/emulator -accel-check`; run `sdkmanager --list_installed` under the installed JDK; inspect the SDK inventory, license directory, available AVD names, and active runtime processes; run `npm run lint` and `npm test`.
+Exit code / observed result: Before per-user JDK registration, `/usr/libexec/java_home -v 17` and `/usr/bin/java -version` each exited 1; after registration, each exited 0 and selected Homebrew OpenJDK 17.0.21.1. `$HOME/Library/Android/sdk/emulator/emulator -accel-check` exit 0; Hypervisor.Framework is available on macOS 27.0. `sdkmanager --list_installed` exit 0. Installed Android packages: Build Tools 37.0.0, Emulator 37.3.10, and Platform-Tools 37.0.3 only. `npm run lint` exit 0. `npm test` exit 0: 23 passed; existing `MODULE_TYPELESS_PACKAGE_JSON` warnings emitted.
+Expected result: Identify missing Android host prerequisites without installing packages, accepting terms, launching an IDE/emulator, or changing DB-007 acceptance.
+Observed result and limitations: Missing `platforms/android-37.0`, `ndk/27.1.12297006`, `cmake/3.30.5`, and `system-images/android-37.0/google_apis/arm64-v8a`. No SDK licenses directory was present. `emulator -list-avds` returned no names, and the preflight found no active runtime process. Per-user JDK registration now makes Java 17 selectable without shell profile changes, and the emulator acceleration check reports Hypervisor.Framework available; no emulator was booted. DB-007 remains blocked; G04 remains unchecked. Lint and tests are JavaScript checks only. No native build, emulator launch, or physical-device behavior was verified.
+Artifact / log reference (redacted): Read-only preflight and JavaScript check results recorded in the setup session; no device artifacts.
+Follow-up issue / owner: Project maintainer to complete SDK terms review and required component setup in Android Studio, then retry DB-007 development-client launch.
 ```
 
 Whitespace and file-presence check for `PLAN.md`, `AGENTS.md`, and `README.md`: all present; `grep -n '[[:blank:]]$'` returned no matches.
