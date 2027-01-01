@@ -402,7 +402,7 @@ Gate checkboxes are evidence gates, not a substitute for task status. A checked 
 - [x] **DB-001 - Expo baseline and project identity** - Status: done - Depends on: DB-000. Confirm Expo SDK 58, Router entry and typed routes, React Native/Paper versions, app name/slug/scheme, Android-only platforms, and provisional package ID. Avoid generator reruns and preserve existing files. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection). **DoD:** cleanly documented baseline and config inspection; no accidental iOS target or unreviewed identity change.
 - [ ] **DB-002 - Home, Apps, and Plan navigation** - Status: planned - Depends on: DB-001. Establish and maintain the three tab route structure under `src/app/(tabs)/`; ensure labels, selected state, safe areas, and navigation destinations remain coherent. **DoD:** all three routes load in the dev client and each has a clear demo/real-data boundary.
 - [ ] **DB-003 - Paper MD3 Expressive design tokens** - Status: planned - Depends on: DB-001. Centralize light/dark color roles, typography, shape, and spacing in `src/theme/index.ts`; use semantic tokens in screens rather than local color literals. **DoD:** light/dark theme behavior is consistent and token use has no missing contrast-critical roles.
-- [ ] **DB-004 - Demo repository seam** - Status: planned - Depends on: DB-001. Keep UI consumption behind a repository boundary in `src/features/usage/`; fixture values remain deterministic and clearly labeled. Define the path to a native repository without mixing native calls into screen components. **DoD:** fixture behavior is testable and screens do not imply that demo values came from the device.
+- [ ] **DB-004 - Demo repository seam** - Status: in progress - Depends on: DB-001. Keep UI consumption behind a repository boundary in `src/features/usage/`; fixture values remain deterministic and clearly labeled. Define the path to a native repository without mixing native calls into screen components. Evidence: [K03](#k03-coding-only-demo-repository-seam). **DoD:** fixture behavior is testable and screens do not imply that demo values came from the device.
 - [x] **DB-005 - Development client and EAS profiles** - Status: done - Depends on: DB-001. Preserve `expo-dev-client` and development, preview, and production Android EAS profiles. Confirm intended APK/AAB distribution behavior and state that `com.databloom.app` is provisional. Evidence: [K01](#k01-kickoff-baseline-and-toolchain-inspection). **DoD:** public config and profile review matches the documented development/preview/production workflow. This is config/profile review only, not evidence of an EAS or native build.
 - [x] **DB-006 - Clean-install validation** - Status: done - Depends on: DB-001, DB-005. Validate Node 24/npm with the lockfile via `npm ci` in an appropriate clean environment; do not delete a contributor's existing `node_modules` as a shortcut. Evidence: [K02](#k02-clean-room-install). **DoD:** clean install succeeds with recorded versions and no lockfile mutation; any platform-specific install issue is recorded.
 - [ ] **DB-007 - Android development-client launch** - Status: planned - Depends on: DB-005, DB-006. Run the app on Android through the development-client workflow, not only Expo Go. Record Android SDK/build-tools, device or emulator, launch outcome, and logs. **DoD:** app launches and the three demo tabs are reachable on an Android runtime; this is not yet the usage-access acceptance gate.
@@ -538,6 +538,25 @@ Artifact / log reference (redacted): Command output recorded in kickoff session;
 Follow-up issue / owner: Project maintainer to proceed with DB-007 using the Android toolchain; address dependency advisory/deprecation findings separately without changing this verified lockfile.
 ```
 
+### K03 - Coding-only demo repository seam
+
+Evidence template format: [evidence template](#evidence-template).
+
+```text
+Evidence ID: K03
+Related DB item / gate: DB-004
+Date: 2027-01-01
+Operator: Project maintainer
+Device / emulator and Android API / OEM (if applicable): Not run; coding-only pass
+Node / npm / Expo versions (if applicable): Not checked for this pass
+Exact command or reproducible steps: Run `git diff --` and `git diff --check`; read `src/features/usage/demo-usage-provider.tsx` and `src/features/usage/types.ts`.
+Exit code / observed result: `git diff --check` exit 0 (no whitespace errors). Tests, lint, typecheck, build, Expo checks/exports, app launch, and device runs were not run per user direction.
+Expected result: Screens consume repository snapshots, demo data remains explicit, and unavailable/loading states are textual without native fallback.
+Observed result and limitations: Static review confirmed the single explicitly demo provider wraps all tabs, ready states use repository data, there is no fallback, and fixtures/format values are unchanged. Runtime acceptance is not verified. G04, G05, and G06 remain open. Prior G25-G27 evidence pertains to the earlier scaffold, not this diff. No new gates are claimed.
+Artifact / log reference (redacted): Reviewed source diff and `src/features/usage/demo-usage-provider.tsx` plus `src/features/usage/types.ts`; no runtime artifacts.
+Follow-up issue / owner: Project maintainer to run deferred checks when allowed; continue Android validation for DB-007/G04 and DB-008/G06 before native data-source work.
+```
+
 Whitespace and file-presence check for `PLAN.md`, `AGENTS.md`, and `README.md`: all present; `grep -n '[[:blank:]]$'` returned no matches.
 
 ## Evidence template
@@ -567,4 +586,4 @@ Follow-up issue / owner:
 - The Android application ID is provisional and must be confirmed before production signing/distribution.
 - Clean-room `npm ci` passed (K02); native Android compilation and physical-device QA remain unverified.
 
-**Next action:** proceed with DB-007 using the Android toolchain. Prioritize DB-008 physical-device feasibility before native data-source work. Keep all device/native gates unchecked until directly observed.
+**Next action:** For this coding-only pass, DB-007/G04 and DB-008/G06 are deferred and require Android validation before native data-source work. When testing resumes, proceed with DB-007 using the Android toolchain, then prioritize DB-008 physical-device feasibility before native data-source work. Keep all device/native gates unchecked until directly observed.
