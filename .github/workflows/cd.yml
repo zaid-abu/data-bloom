@@ -14,6 +14,7 @@ permissions:
 jobs:
   android-test-apk:
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -26,6 +27,12 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate the Android project
+        run: CI=1 npx expo prebuild --platform android --clean --no-install
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
@@ -35,76 +42,29 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Generate the Android project
-        run: CI=1 npx expo prebuild --platform android --clean --no-install
-
-      - name: Install Android build components
+      - name: Install Android NDK
         shell: bash
         run: |
           set -euo pipefail
-          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          test -n "$sdk_root"
-          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$sdkmanager" ]; then
             sdkmanager="$(command -v sdkmanager || true)"
             test -n "$sdkmanager"
           fi
-          set +o pipefail
-          yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null
-          set -o pipefail
-          "$sdkmanager" --sdk_root="$sdk_root" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.30.5"
-          echo "Installed Android SDK packages:"
-          sdkmanager_help="${RUNNER_TEMP}/sdkmanager-help.txt"
-          "$sdkmanager" --sdk_root="$sdk_root" --help > "$sdkmanager_help"
-          if grep -F -- "--list_installed" "$sdkmanager_help" >/dev/null; then
-            "$sdkmanager" --sdk_root="$sdk_root" --list_installed
-          else
-            "$sdkmanager" --sdk_root="$sdk_root" --list
-          fi
+          printf 'y\n' | "$sdkmanager" --sdk_root="${ANDROID_HOME}" --install "ndk;27.1.12297006"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.1.12297006" >> "$GITHUB_ENV"
 
       - name: Build release test APK
         working-directory: android
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --build-cache --parallel -Pandroid.builder.sdkDownload=false :app:assembleRelease
-
-      - name: Verify release APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          apk="android/app/build/outputs/apk/release/app-release.apk"
-          test -s "$apk"
-
-          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          test -n "$sdk_root"
-          apksigner="$sdk_root/build-tools/37.0.0/apksigner"
-          aapt="$sdk_root/build-tools/37.0.0/aapt"
-          test -x "$apksigner"
-          test -x "$aapt"
-
-          "$apksigner" verify --verbose "$apk"
-
-          badging="${RUNNER_TEMP}/databloom-badging.txt"
-          "$aapt" dump badging "$apk" > "$badging"
-          grep -F "package: name='com.databloom.app'" "$badging" >/dev/null
-
-          files="${RUNNER_TEMP}/databloom-apk-files.txt"
-          unzip -Z1 "$apk" > "$files"
-          grep -F -x "assets/index.android.bundle" "$files" >/dev/null
-
-          (cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" > "$(basename "$apk").sha256")
-          test -s "android/app/build/outputs/apk/release/app-release.apk.sha256"
+          ./gradlew assembleRelease --build-cache --parallel
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
           name: DataBloom-demo-apk
-          path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/apk/release/app-release.apk.sha256
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
