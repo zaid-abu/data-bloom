@@ -3,8 +3,9 @@
 DataBloom is an Android-first Expo mobile-data dashboard. The current test
 build reads separate mobile and Wi-Fi usage from Android `NetworkStatsManager` after the
 user enables Usage Access. It keeps readings in memory, stores only the
-optional local plan, and does not run background collection or connect to an
-account. Demo mode remains available and is explicitly labeled. It does not
+validated optional local plan, and does not run background collection,
+threshold notifications, or connect to an account. Demo mode remains available
+and is explicitly labeled. It does not
 claim carrier billing accuracy or per-SIM totals.
 
 ## Prerequisites
@@ -89,7 +90,7 @@ usage-access feasibility still requires the separate DB-008 evidence.
 
 ## Current screens
 
-Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`, with a floating Material 3 Expressive–style navigation bar and Lucide icons. In device mode, Home reads the current cycle and recent daily windows with mobile/Wi-Fi transport splits, Apps shows Android UID attribution with unknown/shared bytes retained, and Plan edits the local allowance/reset day. Demo mode shows deterministic fictional values. Theme roles, typography, and shape tokens live in `src/theme/index.ts`.
+Expo Router tabs are Home, Apps, and Plan under `src/app/(tabs)/`, with a floating Material 3 Expressive–style navigation bar and Lucide icons. In device mode, Home reads the current cycle and recent daily windows with mobile/Wi-Fi transport splits, Apps shows Android UID attribution with unknown/shared bytes retained, and Plan edits a validated local MB/GB allowance and reset day. Short months clamp to their final date. Demo mode shows deterministic fictional values. Theme roles, typography, and shape tokens live in `src/theme/index.ts`.
 
 ## Product direction
 
@@ -97,3 +98,6 @@ The Android data source is a local Kotlin Expo module using `NetworkStatsManager
 
 Device mode is provided by the local Android module and demo mode is selected
 explicitly; a native failure never silently falls back to fictional values.
+Usage values are not persisted or backed up, and clearing the local plan does not
+change Android’s system Usage Access setting. Physical-device feasibility,
+OEM support, accessibility, privacy/policy and release gates remain pending.

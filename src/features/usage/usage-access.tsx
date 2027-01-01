@@ -11,8 +11,8 @@ export function UsageAccessAction({ granted = false }: { granted?: boolean }) {
     <>
       <Text variant="bodyMedium">
         DataBloom uses Android Usage Access to read combined mobile data and app-level totals for the
-        displayed period. Readings stay in memory on this device. Nothing is uploaded or collected in
-        the background.
+        displayed period. It does not read per-SIM or VPN totals. Readings stay in memory on this
+        device. Nothing is uploaded or collected in the background.
       </Text>
       <Button
         mode={granted ? 'outlined' : 'contained'}

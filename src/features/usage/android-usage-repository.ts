@@ -1,13 +1,19 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
-import { decodeLocalPlan, type LocalPlan, type UsageWindow } from './device-usage';
+import type { UsageWindow } from './device-usage';
+import { decodeLocalPlan, type LocalPlan } from './local-plan';
 import { decodeUsageReadResult, type UsageReadResult, type UsageScope } from './usage-read-result';
 
-export type UsageAccess = 'granted' | 'denied' | 'unsupported';
+export type UsageAccess = 'granted' | 'denied' | 'unsupported' | 'error';
+export interface UsageRepository {
+  getAccess(): Promise<UsageAccess>;
+  openUsageSettings(): Promise<void>;
+  read(window: UsageWindow, includeApps: boolean, scope: UsageScope): Promise<UsageReadResult>;
+}
 
 interface NativeUsage {
-  getAccess(): Promise<UsageAccess>;
+  getAccess(): Promise<unknown>;
   openUsageSettings(): Promise<void>;
   readUsage(start: number, end: number, includeApps: boolean, scope: UsageScope): Promise<unknown>;
   loadPlan(): Promise<string | null>;
@@ -18,9 +24,15 @@ const native = Platform.OS === 'android'
   ? requireOptionalNativeModule<NativeUsage>('DataBloomUsage')
   : null;
 
-export const androidUsageRepository = {
+export const androidUsageRepository: UsageRepository = {
   async getAccess(): Promise<UsageAccess> {
-    return native ? native.getAccess() : 'unsupported';
+    if (!native) return 'unsupported';
+    try {
+      const result = await native.getAccess();
+      return result === 'granted' || result === 'denied' || result === 'unsupported' ? result : 'error';
+    } catch {
+      return 'error';
+    }
   },
 
   async openUsageSettings() {
@@ -34,22 +46,33 @@ export const androidUsageRepository = {
     if (startEpochMs === endEpochMs) {
       return { kind: 'error', code: 'cycle-just-started', retryable: true };
     }
-    const decoded = decodeUsageReadResult(await native.readUsage(startEpochMs, endEpochMs, includeApps, scope));
+    let payload: unknown;
+    try {
+      payload = await native.readUsage(startEpochMs, endEpochMs, includeApps, scope);
+    } catch {
+      return { kind: 'error', code: 'bridge-read-failed', retryable: true };
+    }
+    const decoded = decodeUsageReadResult(payload);
     if (decoded.kind === 'valid') {
       const result = decoded.result;
       if (result.kind !== 'available' && result.kind !== 'empty') return result;
       if (
         result.startEpochMs === startEpochMs &&
         result.endEpochMs === endEpochMs &&
-        result.scope === scope
+        result.scope === scope &&
+        (includeApps || result.kind === 'empty' || result.attribution === 'aggregate')
       ) return result;
     }
     return { kind: 'error', code: 'invalid-native-result', retryable: true };
   },
+};
 
+export const localPlanRepository = {
+  supported: native !== null,
   async loadPlan() {
-    const stored = await native?.loadPlan();
-    if (stored == null) return null;
+    if (!native) throw new Error('Plan storage unavailable');
+    const stored = await native.loadPlan();
+    if (stored === null) return null;
     const plan = decodeLocalPlan(JSON.parse(stored));
     if (plan === null) throw new Error('Invalid saved plan');
     return plan;
@@ -57,6 +80,8 @@ export const androidUsageRepository = {
 
   async savePlan(plan: LocalPlan | null) {
     if (!native) throw new Error('Usage module unavailable');
-    await native.savePlan(plan === null ? null : JSON.stringify(plan));
+    const validated = plan === null ? null : decodeLocalPlan(plan);
+    if (plan !== null && validated === null) throw new Error('Invalid plan');
+    await native.savePlan(validated === null ? null : JSON.stringify(validated));
   },
 };

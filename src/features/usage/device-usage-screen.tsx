@@ -5,8 +5,9 @@ import { Button, ProgressBar, Text, useTheme, type MD3Theme } from 'react-native
 
 import { spacing } from '@/theme';
 import { getByteShare, remainingBytes } from './byte-math';
-import { buildAppRows, parseAllowanceGb, type AvailableUsage, type UsageWindow } from './device-usage';
-import { useDeviceUsage, type DeviceUsageState } from './device-usage-provider';
+import { buildAppRows, type AvailableUsage, type UsageWindow } from './device-usage';
+import { parseAllowance } from './local-plan';
+import { useDeviceUsage, type DeviceUsageState, type Reading } from './device-usage-provider';
 import { formatBytes } from './format-bytes';
 import { UsageAccessAction } from './usage-access';
 import { UsageCard, UsageScreenLayout, usageScreenStyles } from './usage-screen-layout';
@@ -25,15 +26,13 @@ function periodLabel(window: UsageWindow) {
   return `${new Date(window.startEpochMs).toLocaleString()} – ${new Date(window.endEpochMs).toLocaleString()}`;
 }
 
-type Reading = Extract<DeviceUsageState, { status: 'available' }> | Extract<DeviceUsageState, { status: 'stale' }>;
-
 function UsageOverview({ reading, statusCard }: { reading: Reading; statusCard: ReactNode }) {
   const { colors } = useTheme<MD3Theme>();
   const { planState } = useDeviceUsage();
   const { mobile, wifi, days } = reading;
   const result = mobile;
   const plan = planState.plan;
-  const allowance = plan ? parseAllowanceGb(plan.allowanceGb) : null;
+  const allowance = plan ? parseAllowance(plan.allowance, plan.unit) : null;
   const mobileBytes = result.kind === 'available' ? result.bytes : 0n;
   const wifiBytes = wifi.kind === 'available' ? wifi.bytes : 0n;
   const share = allowance === null ? null : getByteShare(mobileBytes, allowance);
@@ -161,6 +160,9 @@ function AppsBreakdown({ result, wifi }: { result: AvailableUsage; wifi: Network
         const share = getByteShare(row.bytes, result.bytes);
         return (
           <UsageCard key={row.id}>
+            <View
+              accessible
+              accessibilityLabel={`${index + 1}. ${row.label}, ${formatBytes(row.bytes)}${share ? `, ${share.label} of interval` : ''}`}>
             <Text variant="titleMedium">{index + 1}. {row.label}</Text>
             <Text variant="bodyMedium">
               {formatBytes(row.bytes)}{share === null ? '' : ` · ${share.label} of interval`}
@@ -170,6 +172,7 @@ function AppsBreakdown({ result, wifi }: { result: AvailableUsage; wifi: Network
                 <ProgressBar progress={share.progress} color={colors.tertiary} />
               </View>
             )}
+            </View>
           </UsageCard>
         );
       })}

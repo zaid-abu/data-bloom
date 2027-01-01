@@ -14,7 +14,7 @@ export type UsageReadResult =
   | {
       kind: 'available';
       source: 'android-network-stats';
-       scope: UsageScope;
+      scope: UsageScope;
       startEpochMs: number;
       endEpochMs: number;
       queriedAtEpochMs: number;
@@ -25,7 +25,7 @@ export type UsageReadResult =
     }
   | {
       kind: 'empty';
-       scope: UsageScope;
+      scope: UsageScope;
       startEpochMs: number;
       endEpochMs: number;
       queriedAtEpochMs: number;
@@ -126,11 +126,11 @@ export function decodeUsageReadResult(value: unknown): DecodeResult {
 
   if (value.kind === 'empty') {
     const window = parseWindow(value);
-     return window === undefined || !isUsageScope(value.scope)
+    return window === undefined || !isUsageScope(value.scope)
       ? INVALID
       : {
           kind: 'valid',
-           result: { kind: 'empty', scope: value.scope, ...window },
+          result: { kind: 'empty', scope: value.scope, ...window },
         };
   }
 
@@ -214,8 +214,15 @@ export function decodeUsageReadResult(value: unknown): DecodeResult {
     ) {
       return INVALID;
     }
-  } else if (buckets.some((bucket) => bucket.attribution === 'aggregate')) {
-    return INVALID;
+  } else {
+    const seenUids = new Set<number>();
+    for (const bucket of buckets) {
+      if (bucket.attribution === 'aggregate') return INVALID;
+      if (bucket.uid !== null) {
+        if (seenUids.has(bucket.uid)) return INVALID;
+        seenUids.add(bucket.uid);
+      }
+    }
   }
 
   const bucketTotal = buckets.reduce(
@@ -240,7 +247,7 @@ export function decodeUsageReadResult(value: unknown): DecodeResult {
 }
 
 export function getUsageReadFreshness(
-  result: Extract<UsageReadResult, { kind: 'available' }>,
+  result: Extract<UsageReadResult, { kind: 'available' | 'empty' }>,
   nowEpochMs: number,
   maxReadAgeMs: number,
 ): 'current' | 'stale' {

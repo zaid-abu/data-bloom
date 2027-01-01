@@ -5,9 +5,8 @@ export interface CivilDate {
 }
 
 /**
- * Calculates cycle boundaries from a civil date already selected in the
- * caller's zone. A future adapter resolves midnight with that zone's rules;
- * this module does not convert civil dates to instants.
+ * Calculates civil boundaries. The device adapter resolves each boundary
+ * to an instant using the device's local zone.
  */
 export function getCivilCycleBounds(
   date: CivilDate,

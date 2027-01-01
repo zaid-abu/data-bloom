@@ -1,35 +1,30 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { androidUsageRepository } from './android-usage-repository';
-import { getDeviceUsageWindows, type AvailableUsage, type LocalPlan, type UsageWindow } from './device-usage';
+import { androidUsageRepository, localPlanRepository } from './android-usage-repository';
+import { getDeviceUsageWindows, hasCounterDiscontinuity, type NetworkReading, type UsageWindow } from './device-usage';
+import type { LocalPlan } from './local-plan';
 import { getUsageReadFreshness, type UsageReadResult } from './usage-read-result';
 
-type NetworkResult = AvailableUsage | Extract<UsageReadResult, { kind: 'empty' }>;
+export type Reading = {
+  status: 'available' | 'stale';
+  mobile: NetworkReading;
+  wifi: NetworkReading;
+  days: DayReading[];
+  staleReason?: string;
+};
 export type DayReading = UsageWindow & {
   mobileBytes: bigint | null;
   wifiBytes: bigint | null;
   mobileEmpty: boolean;
   wifiEmpty: boolean;
 };
-type Reading = {
-  status: 'available';
-  mobile: NetworkResult;
-  wifi: NetworkResult;
-  days: DayReading[];
-};
-
 export type DeviceUsageState =
   | { status: 'checking' | 'ready' | 'reading' | 'denied' | 'unsupported' | 'error' }
-  | { status: 'empty'; result: Extract<UsageReadResult, { kind: 'empty' }>; wifi: NetworkResult }
-  | Reading
-  | (Omit<Reading, 'status'> & { status: 'stale' });
-
-type PlanState =
-  | { status: 'loading' | 'error'; plan: null }
-  | { status: 'ready'; plan: LocalPlan | null };
-
-const MAX_READ_AGE_MS = 15 * 60 * 1000;
+  | { status: 'empty'; result: Extract<UsageReadResult, { kind: 'empty' }>; wifi: NetworkReading }
+  | Reading;
+type PlanState = { status: 'loading' | 'error'; plan: null } | { status: 'ready'; plan: LocalPlan | null };
+type DeviceStatus = 'checking' | 'ready' | 'reading' | 'denied' | 'unsupported' | 'error';
 
 interface UsageContextValue {
   mode: 'device' | 'demo';
@@ -40,8 +35,15 @@ interface UsageContextValue {
   savePlan: (plan: LocalPlan | null) => Promise<boolean>;
   refresh: () => Promise<void>;
 }
-
 const DeviceUsageContext = createContext<UsageContextValue | null>(null);
+const MAX_READ_AGE_MS = 15 * 60 * 1000;
+
+function statusFromResult(result: UsageReadResult): DeviceStatus {
+  return result.kind === 'denied' ? 'denied' : result.kind === 'unsupported' ? 'unsupported' : 'error';
+}
+function statusFromAccess(access: Awaited<ReturnType<typeof androidUsageRepository.getAccess>>): DeviceStatus {
+  return access === 'granted' ? 'ready' : access;
+}
 
 export function DeviceUsageProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<UsageContextValue['mode']>('device');
@@ -49,143 +51,97 @@ export function DeviceUsageProvider({ children }: { children: ReactNode }) {
   const [planState, setPlanState] = useState<PlanState>({ status: 'loading', plan: null });
   const [savingPlan, setSavingPlan] = useState(false);
   const operation = useRef(0);
-  const writingPlan = useRef(false);
   const reading = useRef(false);
-
-  const invalidate = useCallback(() => {
-    operation.current++;
-    reading.current = false;
-  }, []);
+  const previousMobile = useRef<NetworkReading | null>(null);
 
   const checkAccess = useCallback(async () => {
-    invalidate();
-    const request = operation.current;
+    const request = ++operation.current;
     setState({ status: 'checking' });
-    try {
-      const access = await androidUsageRepository.getAccess();
-      if (request === operation.current) setState({ status: access === 'granted' ? 'ready' : access });
-    } catch {
-      if (request === operation.current) setState({ status: 'error' });
-    }
-  }, [invalidate]);
+    const access = await androidUsageRepository.getAccess();
+    if (request === operation.current) setState({ status: statusFromAccess(access) });
+  }, []);
 
   useEffect(() => {
     let active = true;
-    androidUsageRepository.loadPlan().then(
-      (plan) => { if (active) setPlanState({ status: 'ready', plan }); },
-      () => { if (active) setPlanState({ status: 'error', plan: null }); },
-    );
+    if (!localPlanRepository.supported) {
+      queueMicrotask(() => active && setPlanState({ status: 'ready', plan: null }));
+    } else {
+      localPlanRepository.loadPlan().then(
+        (plan) => active && setPlanState({ status: 'ready', plan }),
+        () => active && setPlanState({ status: 'error', plan: null }),
+      );
+    }
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
     if (mode !== 'device') return;
-    const initialCheck =
-      AppState.currentState !== 'background' && AppState.currentState !== 'inactive'
-        ? setTimeout(() => void checkAccess(), 0)
-        : undefined;
+    const initial = setTimeout(() => void checkAccess(), 0);
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') {
-        void checkAccess();
-      } else {
-        invalidate();
+      if (next === 'active') void checkAccess();
+      else {
+        operation.current++;
         setState({ status: 'checking' });
       }
     });
-    return () => {
-      if (initialCheck !== undefined) clearTimeout(initialCheck);
-      subscription.remove();
-      invalidate();
-    };
-  }, [checkAccess, invalidate, mode]);
-
-  useEffect(() => {
-    if (state.status !== 'available') return;
-    const readingState = state;
-    const age = Date.now() - state.mobile.queriedAtEpochMs;
-    const timeout = setTimeout(() => {
-      setState((current) => current === readingState ? { ...readingState, status: 'stale' } : current);
-    }, age < 0 ? 0 : Math.max(0, MAX_READ_AGE_MS - age + 1));
-    return () => clearTimeout(timeout);
-  }, [state]);
-
-  function selectMode(next: UsageContextValue['mode']) {
-    if (next === mode) return;
-    invalidate();
-    setState({ status: 'checking' });
-    setMode(next);
-  }
+    return () => { clearTimeout(initial); subscription.remove(); };
+  }, [checkAccess, mode]);
 
   async function savePlan(plan: LocalPlan | null) {
-    if (writingPlan.current || planState.status === 'loading') return false;
-    writingPlan.current = true;
     setSavingPlan(true);
     try {
-      await androidUsageRepository.savePlan(plan);
+      await localPlanRepository.savePlan(plan);
       setPlanState({ status: 'ready', plan });
-      if (reading.current) invalidate();
-      setState((current) => (
-        current.status === 'available' || current.status === 'stale' ||
-        current.status === 'empty' || current.status === 'reading'
-          ? { status: 'ready' }
-          : current
-      ));
+      setState((current) => current.status === 'available' || current.status === 'stale' || current.status === 'empty'
+        ? { status: 'ready' } : current);
       return true;
     } catch {
       return false;
     } finally {
-      writingPlan.current = false;
       setSavingPlan(false);
     }
   }
 
-  async function refresh() {
-    if (
-      mode !== 'device' || planState.status === 'loading' ||
-      reading.current || writingPlan.current || AppState.currentState !== 'active'
-    ) return;
+  function selectMode(next: UsageContextValue['mode']) {
+    operation.current++;
+    setState({ status: 'checking' });
+    setMode(next);
+  }
 
+  async function refresh() {
+    if (mode !== 'device' || planState.status !== 'ready' || reading.current) return;
     const request = ++operation.current;
-    const isCurrent = () => request === operation.current;
     reading.current = true;
     setState({ status: 'reading' });
     try {
       const access = await androidUsageRepository.getAccess();
-      if (!isCurrent()) return;
+      if (request !== operation.current) return;
       if (access !== 'granted') {
-        setState({ status: access });
+        setState({ status: statusFromAccess(access) });
         return;
       }
       const windows = getDeviceUsageWindows(new Date(), planState.plan?.resetDay ?? 1);
-      const result = await androidUsageRepository.read(windows.cycle, true, 'mobile-combined');
-      if (!isCurrent()) return;
-      if (result.kind !== 'available' && result.kind !== 'empty') {
-        setState({ status: result.kind });
-        return;
+      const read = async (window: UsageWindow, scope: 'mobile-combined' | 'wifi', apps: boolean) =>
+        androidUsageRepository.read(window, apps, scope);
+      const [mobile, wifi] = await Promise.all([
+        read(windows.cycle, 'mobile-combined', true),
+        read(windows.cycle, 'wifi', true),
+      ]);
+      if (request !== operation.current) return;
+      if (mobile.kind !== 'available' && mobile.kind !== 'empty') {
+        setState({ status: statusFromResult(mobile) }); return;
       }
-      const wifi = await androidUsageRepository.read(windows.cycle, true, 'wifi');
-      if (!isCurrent()) return;
       if (wifi.kind !== 'available' && wifi.kind !== 'empty') {
-        setState({ status: wifi.kind });
-        return;
+        setState({ status: statusFromResult(wifi) }); return;
       }
-
       const days: DayReading[] = [];
       for (const window of windows.days) {
         const [mobileDay, wifiDay] = await Promise.all([
-          androidUsageRepository.read(window, false, 'mobile-combined'),
-          androidUsageRepository.read(window, false, 'wifi'),
+          read(window, 'mobile-combined', false), read(window, 'wifi', false),
         ]);
-        if (!isCurrent()) return;
-        if (
-          (mobileDay.kind !== 'available' && mobileDay.kind !== 'empty') ||
-          (wifiDay.kind !== 'available' && wifiDay.kind !== 'empty')
-        ) {
-          const failure = mobileDay.kind !== 'available' && mobileDay.kind !== 'empty' ? mobileDay : wifiDay;
-          if (failure.kind === 'denied' || failure.kind === 'unsupported' || failure.kind === 'error') {
-            setState({ status: failure.kind });
-          }
-          return;
+        if (mobileDay.kind !== 'available' && mobileDay.kind !== 'empty' ||
+            wifiDay.kind !== 'available' && wifiDay.kind !== 'empty') {
+          setState({ status: 'error' }); return;
         }
         days.push({
           ...window,
@@ -195,34 +151,31 @@ export function DeviceUsageProvider({ children }: { children: ReactNode }) {
           wifiEmpty: wifiDay.kind === 'empty',
         });
       }
-      const confirmedAccess = await androidUsageRepository.getAccess();
-      if (!isCurrent()) return;
-      if (confirmedAccess !== 'granted') {
-        setState({ status: confirmedAccess });
-        return;
-      }
-      const freshness = [result, wifi].every((network) =>
-        network.kind === 'empty' || getUsageReadFreshness(network, Date.now(), MAX_READ_AGE_MS) === 'current',
-      );
-      setState({ status: freshness ? 'available' : 'stale', mobile: result, wifi, days });
+      const confirmed = await androidUsageRepository.getAccess();
+      if (confirmed !== 'granted') { setState({ status: statusFromAccess(confirmed) }); return; }
+      const stale = [mobile, wifi].some((result) =>
+        result.kind === 'available' && getUsageReadFreshness(result, Date.now(), MAX_READ_AGE_MS) === 'stale');
+      const discontinuity = previousMobile.current !== null && hasCounterDiscontinuity(previousMobile.current, mobile);
+      previousMobile.current = mobile;
+      setState({
+        status: stale || discontinuity ? 'stale' : 'available',
+        mobile, wifi, days,
+        staleReason: discontinuity ? 'counter-discontinuity' : stale ? 'age' : undefined,
+      });
     } catch {
-      if (isCurrent()) setState({ status: 'error' });
+      if (request === operation.current) setState({ status: 'error' });
     } finally {
-      if (isCurrent()) reading.current = false;
+      if (request === operation.current) reading.current = false;
     }
   }
 
-  return (
-    <DeviceUsageContext.Provider value={{
-      mode, setMode: selectMode, state, planState, savingPlan, savePlan, refresh,
-    }}>
-      {children}
-    </DeviceUsageContext.Provider>
-  );
+  return <DeviceUsageContext.Provider value={{ mode, setMode: selectMode, state, planState, savingPlan, savePlan, refresh }}>
+    {children}
+  </DeviceUsageContext.Provider>;
 }
 
 export function useDeviceUsage() {
-  const usage = useContext(DeviceUsageContext);
-  if (!usage) throw new Error('DeviceUsageProvider is missing');
-  return usage;
+  const value = useContext(DeviceUsageContext);
+  if (!value) throw new Error('DeviceUsageProvider is missing');
+  return value;
 }
