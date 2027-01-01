@@ -42,7 +42,7 @@
     "android": "expo run:android",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/features/usage/__tests__/demo-repository.test.ts"
+    "test": "node --experimental-strip-types --test src/features/usage/__tests__/*.test.ts"
   },
   "private": true
 }
