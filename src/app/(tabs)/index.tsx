@@ -4,6 +4,7 @@ import { ProgressBar, Surface, Text, useTheme } from 'react-native-paper';
 
 import { DemoUsagePlaceholder, useDemoUsage } from '@/features/usage/demo-usage-provider';
 import { formatBytes } from '@/features/usage/format-bytes';
+import { getByteShare, remainingBytes } from '@/features/usage/byte-math';
 import type { MD3Theme } from 'react-native-paper';
 import { shape, spacing } from '@/theme';
 
@@ -16,8 +17,12 @@ export default function HomeScreen() {
   }
 
   const snapshot = usage.snapshot;
-  const remainingBytes = snapshot.allowanceBytes - snapshot.usedBytes;
-  const progress = snapshot.usedBytes / snapshot.allowanceBytes;
+  const remaining = remainingBytes(snapshot.usedBytes, snapshot.allowanceBytes);
+  const share = getByteShare(snapshot.usedBytes, snapshot.allowanceBytes);
+  const peakBytes = snapshot.dailyUsage.reduce(
+    (peak, day) => (day.bytes > peak ? day.bytes : peak),
+    0n,
+  );
 
   return (
     <SafeAreaView
@@ -49,26 +54,34 @@ export default function HomeScreen() {
           elevation={1}
           style={[styles.summaryCard, { backgroundColor: theme.colors.primaryContainer }]}>
           <Text variant="labelLarge" style={{ color: theme.colors.onPrimaryContainer }}>
-            CURRENT PERIOD
+            SAMPLE PERIOD
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onPrimaryContainer }}>
+            {snapshot.periodLabel}
           </Text>
           <Text variant="displaySmall" style={{ color: theme.colors.onPrimaryContainer }}>
             {formatBytes(snapshot.usedBytes)}
           </Text>
           <Text variant="bodyMedium" style={{ color: theme.colors.onPrimaryContainer }}>
+            {snapshot.usedBytes.toString()} bytes
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onPrimaryContainer }}>
             of {formatBytes(snapshot.allowanceBytes)} allowance
           </Text>
-          <ProgressBar
-            progress={progress}
-            color={theme.colors.primary}
-            style={styles.progress}
-          />
+          {share !== null && (
+            <ProgressBar
+              progress={share.progress}
+              color={theme.colors.primary}
+              style={styles.progress}
+            />
+          )}
           <View style={styles.metricsRow}>
             <View style={styles.metric}>
               <Text variant="labelLarge" style={{ color: theme.colors.onPrimaryContainer }}>
                 REMAINING
               </Text>
               <Text variant="titleLarge" style={{ color: theme.colors.onPrimaryContainer }}>
-                {formatBytes(remainingBytes)}
+                {formatBytes(remaining)}
               </Text>
             </View>
             <View style={styles.metric}>
@@ -80,6 +93,50 @@ export default function HomeScreen() {
               </Text>
             </View>
           </View>
+        </Surface>
+
+        <Surface
+          elevation={1}
+          style={[styles.trendCard, { backgroundColor: theme.colors.surface }]}>
+          <Text variant="titleLarge" style={{ color: theme.colors.onSurface }}>
+            Sample daily trend
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            Daily values for {snapshot.periodLabel}; period total {formatBytes(snapshot.usedBytes)}.
+          </Text>
+          {snapshot.dailyUsage.map((day) => {
+            const dayShare = getByteShare(day.bytes, peakBytes);
+            return (
+              <View key={day.id} style={styles.dayRow}>
+                <View style={styles.dayText}>
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>
+                    {day.label}
+                  </Text>
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {formatBytes(day.bytes)}
+                  </Text>
+                </View>
+                {dayShare !== null && (
+                  <View
+                    importantForAccessibility="no-hide-descendants"
+                    style={[styles.dayBar, { backgroundColor: theme.colors.surfaceVariant }]}>
+                    <View
+                      style={[
+                        styles.dayBarFill,
+                        {
+                          backgroundColor: theme.colors.tertiary,
+                          width: `${dayShare.progress * 100}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                )}
+              </View>
+            );
+          })}
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            Bars show each day's bytes relative to the largest day in this sample period.
+          </Text>
         </Surface>
 
         <Surface
@@ -140,6 +197,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.lg,
     marginTop: spacing.sm,
+  },
+  trendCard: {
+    borderRadius: shape.large,
+    gap: spacing.md,
+    padding: spacing.lg,
+  },
+  dayRow: {
+    alignSelf: 'stretch',
+    flexDirection: 'column',
+    gap: spacing.xs,
+  },
+  dayText: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    justifyContent: 'space-between',
+  },
+  dayBar: {
+    borderRadius: shape.small,
+    height: spacing.sm,
+    overflow: 'hidden',
+  },
+  dayBarFill: {
+    borderRadius: shape.small,
+    height: '100%',
   },
   metric: {
     flex: 1,

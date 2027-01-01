@@ -4,6 +4,7 @@ import { ProgressBar, Surface, Text, useTheme } from 'react-native-paper';
 
 import { DemoUsagePlaceholder, useDemoUsage } from '@/features/usage/demo-usage-provider';
 import { formatBytes } from '@/features/usage/format-bytes';
+import { compareBytesDescending, getByteShare } from '@/features/usage/byte-math';
 import type { MD3Theme } from 'react-native-paper';
 import { shape, spacing } from '@/theme';
 
@@ -16,9 +17,9 @@ export default function AppsScreen() {
   }
 
   const rankedApps = [...usage.snapshot.apps].sort(
-    (left, right) => right.bytes - left.bytes || left.id.localeCompare(right.id),
+    (left, right) => compareBytesDescending(left.bytes, right.bytes) || left.id.localeCompare(right.id),
   );
-  const largestBytes = rankedApps[0]?.bytes ?? 1;
+  const intervalTotal = usage.snapshot.usedBytes;
 
   return (
     <SafeAreaView
@@ -46,34 +47,54 @@ export default function AppsScreen() {
           </Text>
         </View>
 
+        <View>
+          <Text variant="titleLarge" style={{ color: theme.colors.onSurface }}>
+            Sample interval total: {formatBytes(intervalTotal)}
+          </Text>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            {usage.snapshot.periodLabel}
+          </Text>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            App shares are rounded.
+          </Text>
+        </View>
+
         <View style={styles.list}>
-          {rankedApps.map((app, index) => (
-            <Surface
-              elevation={1}
-              key={app.id}
-              style={[styles.appCard, { backgroundColor: theme.colors.surface }]}>
-              <View style={styles.appHeading}>
-                <View style={[styles.rankBadge, { backgroundColor: theme.colors.secondaryContainer }]}>
-                  <Text variant="titleMedium" style={{ color: theme.colors.onSecondaryContainer }}>
-                    {index + 1}
-                  </Text>
+          {rankedApps.map((app, index) => {
+            const share = getByteShare(app.bytes, intervalTotal);
+            return (
+              <Surface
+                elevation={1}
+                key={app.id}
+                style={[styles.appCard, { backgroundColor: theme.colors.surface }]}>
+                <View style={styles.appHeading}>
+                  <View
+                    style={[styles.rankBadge, { backgroundColor: theme.colors.secondaryContainer }]}>
+                    <Text variant="titleMedium" style={{ color: theme.colors.onSecondaryContainer }}>
+                      {index + 1}
+                    </Text>
+                  </View>
+                  <View style={styles.appIdentity}>
+                    <Text variant="titleLarge" style={{ color: theme.colors.onSurface }}>
+                      {app.label}
+                    </Text>
+                    <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {formatBytes(app.bytes)} {share === null ? '' : `- ${share.label} of interval`}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.appIdentity}>
-                  <Text variant="titleLarge" style={{ color: theme.colors.onSurface }}>
-                    {app.label}
-                  </Text>
-                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {formatBytes(app.bytes)}
-                  </Text>
-                </View>
-              </View>
-              <ProgressBar
-                progress={app.bytes / largestBytes}
-                color={theme.colors.tertiary}
-                style={styles.progress}
-              />
-            </Surface>
-          ))}
+                {share !== null && (
+                  <View importantForAccessibility="no-hide-descendants">
+                    <ProgressBar
+                      progress={share.progress}
+                      color={theme.colors.tertiary}
+                      style={styles.progress}
+                    />
+                  </View>
+                )}
+              </Surface>
+            );
+          })}
         </View>
 
         <Surface
