@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "DataBloom",
+    "slug": "databloom",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "databloom",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "android"
+    ],
+    "android": {
+      "package": "com.databloom.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
