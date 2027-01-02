@@ -6,12 +6,22 @@
     "orientation": "portrait",
     "scheme": "databloom",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/databloom-logo.png",
+    "splash": {
+      "image": "./assets/databloom-logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F2F3F7"
+    },
     "platforms": [
       "android"
     ],
     "android": {
       "package": "com.databloom.app",
-      "allowBackup": false
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/databloom-logo.png",
+        "backgroundColor": "#F2F3F7"
+      }
     },
     "plugins": [
       "expo-router",

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DataBloom">
+  <rect width="512" height="512" rx="128" fill="#F2F3F7"/>
+  <g transform="translate(256 256)">
+    <path d="M0-26C-112-28-180-105-151-188-65-187-4-131 0-26Z" fill="#62C6CF"/>
+    <path d="M23-12C69-114 150-141 207-89 175-12 100 27 23-12Z" fill="#F0A4BD"/>
+    <path d="M-18 25C-89 85-173 78-211 12-155-49-73-52-18 25Z" fill="#30323A"/>
+    <circle r="46" fill="#F2F3F7" stroke="#17181A" stroke-width="18"/>
+    <circle r="14" fill="#17181A"/>
+  </g>
+</svg>

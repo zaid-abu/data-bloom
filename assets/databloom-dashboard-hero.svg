@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Abstract DataBloom flower and signal illustration">
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#E8F1F2"/>
+      <stop offset="1" stop-color="#DDE4ED"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="16"/></filter>
+  </defs>
+  <rect width="800" height="600" rx="64" fill="url(#wash)"/>
+  <circle cx="650" cy="112" r="100" fill="#F0A4BD" opacity=".45" filter="url(#soft)"/>
+  <circle cx="152" cy="468" r="120" fill="#62C6CF" opacity=".38" filter="url(#soft)"/>
+  <g transform="translate(400 274)">
+    <path d="M-18 12C-132 9-194-71-165-143-77-144-21-91-18 12Z" fill="#62C6CF" stroke="#30323A" stroke-width="10"/>
+    <path d="M17 4C60-94 139-118 189-66 162 9 91 40 17 4Z" fill="#F0A4BD" stroke="#30323A" stroke-width="10"/>
+    <path d="M-12 32C-79 87-153 82-189 24-136-31-62-36-12 32Z" fill="#30323A"/>
+    <circle r="43" fill="#F7F8FB" stroke="#30323A" stroke-width="12"/>
+    <circle r="13" fill="#30323A"/>
+  </g>
+  <path d="M243 458c64-44 108-48 151-4 46 47 95 38 161-20" fill="none" stroke="#30323A" stroke-width="13" stroke-linecap="round"/>
+  <path d="M555 419l2 31 31-1" fill="none" stroke="#30323A" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
